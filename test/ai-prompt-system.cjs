@@ -80,6 +80,10 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
           schemaVersion: 1,
           items: items.filter((item) => String(item && item.text || '').includes('待审核候选')).map((item) => ({
             id: item.id, decision: 'block', category: 'synthetic', confidence: 0.91,
+            claimType: 'policy_violation', ruleMatched: true,
+            verificationStatus: 'not_applicable', verificationMethod: 'none',
+            matchedRuleIds: [input.ruleCatalog.find(rule => rule.text === '持续人身攻击').id],
+            contextSufficiency: item.context || input.contextCatalog?.defaults ? 'sufficient' : 'not_applicable',
             reasonCodes: ['synthetic'], reason: '人工合成候选', evidence: '人工合成正文',
           })),
         }) } }] }),

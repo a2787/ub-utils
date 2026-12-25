@@ -4,11 +4,27 @@
 
 ## 当前版本
 
-- 当前 userscript 为 `0.64.1`，构建 `0.64.1-storage-undo`，仅工作区候选。接手前工作区干净，本轮已有未提交修改及新增文件。
-- 当前公开版本为 [v0.64.0](https://github.com/a2787/ub-utils/releases/tag/v0.64.0)，构建 `0.64.0-personal-oneclick`。本轮未安装、提交、推送、打 tag、创建 Release 或部署。
-- 最近验证的源码快照：`b9a7e3ed61bf3726c52c6ce164c5b3b89b18354a`（`v0.64.0` 公开 tag 指向的已提交源码，与功能提交 `e93ef9a` 相同）
-- 当前候选源码 SHA-256：`d836ba073313ec01f614f90c7d0e0dc1f5b51f58553cc54556b140cd37c126d9`（UTF-8，仅将 CRLF 归一为 LF，保留末尾换行）
-- 维护主线是桌面 Tampermonkey `omniblock.user.js`。本轮范围、兼容性和恢复操作见 [v0.64.1](../changelog/v0.64.1.md)，下一步见 [PLAN](PLAN.md)。
+- 桌面 Tampermonkey 用户脚本工作区候选为 `0.65.0`，构建 `0.65.0-discussion`。本段记录公开交付前的验收基线。当前公开 [v0.64.1](https://github.com/a2787/ub-utils/releases/tag/v0.64.1)。
+- 最近验证的源码快照：`436df7a8602c1d1f53f14f86b42c80786a0b304f`（已提交版本 v0.64.1）
+- 当前候选源码 SHA-256：`4face652004046abf0155653da54e55f294130f55723c869a0949aba121efd5c`（UTF-8，CRLF 转 LF，保留末尾换行）
+- [本版行为与回退](../changelog/v0.65.0.md) · [计划](PLAN.md) · [决策](../decisions/0005-context-review.md) · [语境实验](../../scripts/context-lab/README.md)
+
+## 2026-12-26 v0.65.0 语境复核和独立实验
+
+- `structure regression`　`node test/maintenance-check.cjs --local-only` 55 步通过，含 37 组本地回归。代码预算 23,497/23,500 行、CSS 117,146/120,000、空 catch 113/114。方法和未达标结果见[九项收尾](plans/2026-12-26-context-closure.md)。
+- `structure regression`　单次、人工、不预选。评论回复、作品、弹幕邻近各自取证，未核实的作者立场不可借邻近弹幕补全。检查确认前背景、同文不同实例、缓存、拒绝和撤销。自动仅评论不再单独发送帖子与弹幕。
+- `structure regression`　`test/ai-discussion.cjs` 35 组。新增无作品边界六组在旧行为失败，修复后通过。包括无范围不预选、拒绝不回流、重绘失效和纯复述。另验逐字证据、独立表态和相同普通规则复查后的待审更新。合成 `ai-fact-integration` 5 项，其中 8 条混合来源原全数送审，现仅 1 条符合，错误协议 0 条。生命周期 10 组和提示评测 5 项通过，均未使用个人资料。
+- `structure regression`　`node scripts/context-lab/check.cjs` 77 项、`fit-test.py` 6 项通过。两种本机 4B 在独立题上均观察到差分法找回更多、错送增加，不接入自动判断。实验材料全为合成。自拟试句页使用独立的中文编码器和 464 条训练样本，浏览器复算 312 条留出输入的对应栏与 Python 记录一致。检查 320 至 1280 像素，无外部请求、页面错误或会话存储写入。单文件含模型，仅留本机。公共回放 140 组、560 格。四卷盲读 248 题，分开问讨论规范和个人偏好。两份合成回执在浏览器导出及本地统计通过，未招募真人。
+- `structure regression`　用脚本实际双消息录制两套 4B 对 8 条合成回复的回答，回放含误送与延期，名单始终不写。出现理由和决定互相矛盾，已将另一种解读直接列出，限制见[实验记录](../../scripts/context-lab/README.md)。
+- `structure regression`　隔离 Tampermonkey 5.5.1 运行 `tampermonkey-offline.cjs` 的 `--clean`、默认、`--legacy`。新装、0.64.1 和 0.64.0 升级、跨页撤销、快照及失败重试通过。0.64.0 本身首启有一次异常，新版及 0.64.1 首启无此异常。`userscript-upgrade.cjs` 两路均保持 5 个 GM 值，旧记录按归属分别允许和拒绝撤销。`degraded-storage.cjs` 15 项通过。隔离重组与原稿 1,268,242 字节一致。
+- `structure regression`　两份独立实验副本分别以 LF、CRLF 运行 77 项均通过。语境卡不再显示空核查标签，普通事实卡仍显示引文。390 和 1280 像素下首屏可见另一解读，键盘返回正常。
+- `structure regression`　`ai-screening.cjs` 的 AI-24 曾在切页后误用第 7 个请求的加载状态。延迟后页响应复现，改为首批检查同一请求体、429 → 200、5 条分析、3 条待审和一次 URL 核销。延迟复测通过，刻意改写重试体会失败。
+- `blocked`　Mimosa 深度扫描 `scan-2026-12-25T22-05-00.864Z-9854b5999060` 的三份产物与 seal `7209e1270aa82130b7f1d9ecc455acd5907df579bc7f84e16311dfddadafea1c` 一致。42 条提示（15 高、27 中），比上版增加四条。三条涉及邻近弹幕的内存索引排序，无数据库调用。另一本机实验命令只允许调用者显式指定新的 JSON，独占创建。其余同上版类别。部分动态调用图未覆盖，结论仍为 `inconclusive`，未调整扫描策略或钩子。
+- `blocked`　用户备考，逐站测试仍暂缓，未尝试绕过限制。实际页面、日常安装、自选服务、目标平板和线上同步未验证。以 [OB-VERIFY-001](PLAN.md) 恢复。
+
+## 2026-12-26 v0.64.1 正式交付
+
+- `structure regression`　`436df7a` 已推送 master，标签指向同一提交，[Release](https://github.com/a2787/ub-utils/releases/tag/v0.64.1) 已公开。发布时 tag、master 的 raw 均为 `0.64.1-storage-undo`，LF SHA-256 为 `d836ba073313ec01f614f90c7d0e0dc1f5b51f58553cc54556b140cd37c126d9`。[Ubuntu CI](https://github.com/a2787/ub-utils/actions/runs/51817522234) 成功，解决换行误报。未改用户日常安装。下方为交付前原始记录。
 
 ## 2026-12-26 v0.64.1 交付前复核
 
@@ -129,6 +145,5 @@
 
 ## 下一项最有价值的验证
 
-优先核实候选在独立 Tampermonkey 配置中的升级兼容性、跨页通知顺序和快照恢复，只用合成数据。
-公开交付需当轮授权。恢复逐站验证后先检查安装构建，再查 B站作者列表、微博虚拟占位、知乎条目、贴吧和 X 浏览器连接、抖音实际入口。
+优先用自愿盲读区分讨论规范和个人偏好，另编未见弹幕核对指向、转述和被拒后的行为。恢复逐站验证后先检查安装构建，再查 B站作者列表、微博虚拟占位、知乎条目、贴吧和 X 浏览器连接、抖音实际入口。
 历史网关 `gateway-smoke` 需要 Docker，未作为正式脚本验收。平板线及双设备测试的重启条件见 [PLAN](PLAN.md)。

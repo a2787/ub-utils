@@ -1,0 +1,29 @@
+'use strict';
+// OB-AI-019 / OB-AI-020 | Local Git objects only. No lazy fetch or replacements.
+const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
+
+const previous = {
+  version: '0.64.1',
+  commit: '436df7a8602c1d1f53f14f86b42c80786a0b304f',
+  sha256: 'd836ba073313ec01f614f90c7d0e0dc1f5b51f58553cc54556b140cd37c126d9',
+};
+const legacy = {
+  version: '0.64.0',
+  commit: 'b9a7e3ed61bf3726c52c6ce164c5b3b89b18354a',
+  sha256: '45751d9a0e30777af6a0db484eefab7792c01035a0b1d83e7f460aaf602063b8',
+};
+
+function readRelease(base) {
+  const bytes = execFileSync('git', ['show', base.commit + ':omniblock.user.js'], {
+    cwd: __dirname, maxBuffer: 4 * 1024 * 1024,
+    env: { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_NO_REPLACE_OBJECTS: '1' },
+  });
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), base.sha256);
+  const script = bytes.toString('utf8');
+  assert.equal(script.match(/@version\s+([\d.]+)/)[1], base.version);
+  return script;
+}
+
+module.exports = { previous, legacy, readRelease };

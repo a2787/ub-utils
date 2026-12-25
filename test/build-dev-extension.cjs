@@ -58,6 +58,42 @@ const manifest = {
   ],
 };
 
+// Shared by all three isolated template scopes. Positions are 1-based, not chronological.
+function isAllowedAINear(item, input) {
+  const near = item.near;
+  if (near === undefined) return true;
+  if (item.kind !== 'danmaku' || !Array.isArray(near) || near.length < 1 || near.length > 2
+    || new Set(near).size !== near.length) return false;
+
+  const defaults = input.contextCatalog?.defaults;
+  function anchor(entry) {
+    if (entry?.kind !== 'danmaku') return null;
+    const context = entry.context;
+    const workId = context?.workId ?? defaults?.workId;
+    const partId = context?.partId ?? defaults?.partId;
+    const time = Array.isArray(context) ? context : context?.time;
+    const [ms, segment] = Array.isArray(time) ? time : [time?.progressMs, time?.segmentIndex];
+    if (typeof workId !== 'string' || typeof partId !== 'string'
+      || !Number.isFinite(ms) || !Number.isInteger(segment) || segment < 1) return null;
+    return { workId, partId, ms, segment };
+  }
+
+  const target = anchor(item);
+  if (!target) return false;
+  let previous = -Infinity;
+  for (const position of near) {
+    if (!Number.isInteger(position) || position < 1 || position > input.items.length) return false;
+    const source = input.items[position - 1];
+    if (source === item) return false;
+    const ref = anchor(source);
+    if (!ref || ref.workId !== target.workId || ref.partId !== target.partId
+      || ref.segment !== target.segment || ref.ms < previous
+      || target.ms - ref.ms < 1 || target.ms - ref.ms > 6000) return false;
+    previous = ref.ms;
+  }
+  return true;
+}
+
 const isolatedBridge = String.raw`(() => {
   'use strict';
   const CHANNEL = '__OMNIBLOCK_EXTENSION_GM_V1__';
@@ -292,6 +328,7 @@ const isolatedBridge = String.raw`(() => {
       && ['sufficient', 'partial', 'insufficient', 'not_applicable'].includes(defaults.sufficiency)
       && value.works.some((work) => work.id === defaults.workId);
   }
+  ${isAllowedAINear}
   function isAllowedAIRequestData(data) {
     if (typeof data !== 'string' || data.length > MAX_AI_REQUEST_CHARS) return false;
     let body;
@@ -343,13 +380,13 @@ const isolatedBridge = String.raw`(() => {
       && input.rules.every((rule) => typeof rule === 'string' && rule.length <= 500)
       && isAllowedVerificationSources(input.verificationSources)
       && input.items.every((item) => item && typeof item === 'object' && !Array.isArray(item)
-        && Object.keys(item).every((key) => ['id', 'kind', 'contentType', 'title', 'text', 'context'].includes(key))
+        && Object.keys(item).every((key) => ['id', 'kind', 'contentType', 'title', 'text', 'context', 'near'].includes(key))
         && typeof item.id === 'string' && item.id.length <= 80
         && (item.kind === 'comment' || item.kind === 'danmaku' || item.kind === 'content')
         && typeof item.contentType === 'string' && AI_CONTENT_TYPES.has(item.contentType)
         && (item.title === undefined || (typeof item.title === 'string' && item.title.length <= 240))
         && typeof item.text === 'string' && item.text.length <= 800
-        && isAllowedAIContext(item.context));
+        && isAllowedAIContext(item.context) && isAllowedAINear(item, input));
   }
   function normalizeAllowedRequest(message) {
     const method = String(message && message.method || 'GET').toUpperCase();
@@ -651,6 +688,7 @@ const serviceWorker = String.raw`(() => {
       && ['sufficient', 'partial', 'insufficient', 'not_applicable'].includes(defaults.sufficiency)
       && value.works.some((work) => work.id === defaults.workId);
   }
+  ${isAllowedAINear}
   function allowedBody(data) {
     if (typeof data !== 'string' || data.length > MAX_AI_REQUEST_CHARS) return false;
     let body;
@@ -702,13 +740,13 @@ const serviceWorker = String.raw`(() => {
       && input.rules.every((rule) => typeof rule === 'string' && rule.length <= 500)
       && isAllowedVerificationSources(input.verificationSources)
       && input.items.every((item) => item && typeof item === 'object' && !Array.isArray(item)
-        && Object.keys(item).every((key) => ['id', 'kind', 'contentType', 'title', 'text', 'context'].includes(key))
+        && Object.keys(item).every((key) => ['id', 'kind', 'contentType', 'title', 'text', 'context', 'near'].includes(key))
         && typeof item.id === 'string' && item.id.length <= 80
         && (item.kind === 'comment' || item.kind === 'danmaku' || item.kind === 'content')
         && typeof item.contentType === 'string' && AI_CONTENT_TYPES.has(item.contentType)
         && (item.title === undefined || (typeof item.title === 'string' && item.title.length <= 240))
         && typeof item.text === 'string' && item.text.length <= 800
-        && isAllowedAIContext(item.context));
+        && isAllowedAIContext(item.context) && isAllowedAINear(item, input));
   }
 
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -994,6 +1032,7 @@ const mainBridge = String.raw`(() => {
       && ['sufficient', 'partial', 'insufficient', 'not_applicable'].includes(defaults.sufficiency)
       && value.works.some((work) => work.id === defaults.workId);
   }
+  ${isAllowedAINear}
   function isAllowedAIRequestData(data) {
     if (typeof data !== 'string' || data.length > 256 * 1024) return false;
     let body;
@@ -1045,13 +1084,13 @@ const mainBridge = String.raw`(() => {
       && input.rules.every((rule) => typeof rule === 'string' && rule.length <= 500)
       && isAllowedVerificationSources(input.verificationSources)
       && input.items.every((item) => item && typeof item === 'object' && !Array.isArray(item)
-        && Object.keys(item).every((key) => ['id', 'kind', 'contentType', 'title', 'text', 'context'].includes(key))
+        && Object.keys(item).every((key) => ['id', 'kind', 'contentType', 'title', 'text', 'context', 'near'].includes(key))
         && typeof item.id === 'string' && item.id.length <= 80
         && (item.kind === 'comment' || item.kind === 'danmaku' || item.kind === 'content')
         && typeof item.contentType === 'string' && AI_CONTENT_TYPES.has(item.contentType)
         && (item.title === undefined || (typeof item.title === 'string' && item.title.length <= 240))
         && typeof item.text === 'string' && item.text.length <= 800
-        && isAllowedAIContext(item.context));
+        && isAllowedAIContext(item.context) && isAllowedAINear(item, input));
   }
   function normalizeAllowedRequest(details) {
     const method = String(details && details.method || 'GET').toUpperCase();

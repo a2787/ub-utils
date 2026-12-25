@@ -92,20 +92,28 @@ async function suite(browser, { SHIM, FIXTURE, FIXTURE_CAP, USERSCRIPT }) {
       for (const [extra, fields] of [
         ['', {}], ['屏蔽无来源的广告', {}], ['不要仅因无来源而屏蔽', {}],
         ['不要仅因无来源而屏蔽', { index: 1 }],
+        // 页面没有原文时，模型自行编写的矛盾不能送审。
         ['', { verificationStatus: 'contradicted', evidence: '原文给出十件，评论声称仅三件' }],
+        ['', { verificationStatus: 'contradicted', verificationMethod:'provided_context',
+          evidenceRefs:['title'], evidence:'人工合成展览共十件', supplied:true }],
         ['', { claimType: 'policy_violation' }],
       ]) {
+        const adapter=OB.adapters.douyin, collect=adapter.collectAIRecords;
+        if (fields.supplied) adapter.collectAIRecords=scope=>collect(scope).map(row=>({...row,text:'我只数到了三件',
+          context:{work:{key:'synthetic-exhibit',title:'人工合成展览共十件'},itemKey:'fact-claim'}}));
         OB.ai.prompt.updateProfile({ blockCriteria: ['引战', extra].filter(Boolean) });
         const i = calls.length;
         const run = OB.ai.analyzePage('');
-        calls[i].release({ claimType: 'factual_claim', ...fields });
+        const {supplied,...reply}=fields;
+        calls[i].release({ claimType: 'factual_claim', ...reply });
         const result = await run;
+        adapter.collectAIRecords=collect;
         out.push([result.candidates.length, snapshot().deferred, snapshot().persons, calls[i].input.ruleCatalog.length]);
         OB.ai.closeReview();
       }
       return out;
     });
-    assert.deepEqual(results, [[0,1,0,1],[0,1,0,2],[0,1,0,2],[0,1,0,2],[1,0,0,1],[1,0,0,1]]);
+    assert.deepEqual(results, [[0,1,0,1],[0,1,0,2],[0,1,0,2],[0,1,0,2],[0,1,0,1],[1,0,0,1],[1,0,0,1]]);
   });
   for (const change of ['profile','external-change','model','disabled']) await test(change, async () => {
     await fresh();

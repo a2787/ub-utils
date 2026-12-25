@@ -28,6 +28,7 @@
 | [plans/2026-11-23-plan-closure.md](plans/2026-11-23-plan-closure.md) | v0.64.0 一键操作与维护工具的已关闭计划 OB-UI-004、OB-MAINT-005 | 原验收范围与限制 |
 | [plans/2026-12-25-current-history-archive.md](plans/2026-12-25-current-history-archive.md) | 2026-10-30 的存储恢复、只读降级、桥接修复与 v0.63.2 发布记录 | 保留原文和证据，仅修正链接 |
 | [plans/2026-12-26-plan-closure.md](plans/2026-12-26-plan-closure.md) | v0.64.1 本地候选的名单、撤销、AI、维护及发布工具五项 | 离线验收和后续限制，公开交付见活动计划 |
+| [plans/2026-12-26-context-closure.md](plans/2026-12-26-context-closure.md) | OB-AI-018 至 026 的原范围、验收及离线结论 | 追溯实验和未达标路线，真实站点及真人证据仍待补 |
 | [LEGACY-HISTORY.md](LEGACY-HISTORY.md) | 文档重组前的完整维护与交接记录，保持原顺序和原文字 | 只读历史；不追加当前状态，不作为当前规则来源 |
 
 本次重组没有删除历史内容，只把它移出每轮必读路径。归档文件约 229 KB，故明确标为不可编辑历史资产，

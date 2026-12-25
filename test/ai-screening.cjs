@@ -9,6 +9,7 @@
  */
 const { launchChromium, ROOT } = require('./runtime.cjs');
 const fs = require('fs');
+const assert = require('node:assert/strict');
 const path = require('path');
 
 const USERSCRIPT = fs.readFileSync(path.join(ROOT, 'omniblock.user.js'), 'utf8');
@@ -121,6 +122,73 @@ const FIXTURE = `<!doctype html><html><head><meta charset="utf-8"><title>B站 AI
 
 function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
 
+// 名单和 UID 回归必须由用户明确选择全局，不能依赖审核默认值。
+async function selectGlobalRows(page) {
+  const rows = page.locator('#ob-ai-review .ob-ai-candidate');
+  for (const row of await rows.all()) {
+    const box = row.locator('input[type="checkbox"]');
+    if (await box.isDisabled()) continue;
+    await box.check({ timeout: 3000 });
+    await row.locator('.ob-ai-candidate-scope').selectOption('global', { timeout: 3000 });
+  }
+}
+
+// 独立 GM，手动重审同一评论节点，避免把浮条队列移除当作反馈识别。
+async function checkReviewFeedback(page, withWork) {
+  await page.goto('https://www.bilibili.com/video/ai-screening-fixture');
+  await page.waitForFunction(() => !!window.OB?.ai, null, { timeout: 5000 });
+  await page.evaluate(work => {
+    window.OB.Store.setSetting('aiAutoAnalyze', false);
+    if (work) {
+      const title = document.createElement('h1');
+      title.className = 'video-title';
+      title.textContent = '人工合成作品标题';
+      document.body.prepend(title);
+    }
+  }, withWork);
+  await page.waitForFunction(() => document.getElementById('comments').shadowRoot
+    .querySelectorAll('bili-comment-renderer').length === 5, null, { timeout: 5000 });
+  if (!withWork) {
+    const legacy = await page.evaluate(async () => {
+      const result = await window.OB.ai.analyzePage('人工合成旧协议负例');
+      return [result.ok, result.candidates?.length, window.OB.ai.status().deferred,
+        !!document.querySelector('#ob-ai-review'), Object.keys(JSON.parse(window.__gm['omniblock:data:v1']).persons).length];
+    });
+    assert.deepEqual(legacy, [true, 0, 3, false, 0], '无语境旧协议缺少规则 ID 必须延后');
+  }
+  const analyze = () => page.evaluate(async () => (await window.OB.ai.analyzePage('')).ok);
+  const row = page.locator('#ob-ai-review .ob-ai-candidate').filter({ hasText: '这是一条引战内容' });
+  const state = () => row.evaluate(node => {
+    const box = node.querySelector('input[type="checkbox"]');
+    const events = window.OB.ai.prompt.getFeedback(500).filter(e => e.source === 'ai_rejected' && e.label === 'negative');
+    return {
+      disabled: box.disabled, checked: box.checked, scope: node.querySelector('.ob-ai-candidate-scope').value,
+      pressed: node.querySelector('.ob-ai-reject').getAttribute('aria-pressed'), feedbackIds: events.map(e => e.id),
+      persons: Object.keys(JSON.parse(window.__gm['omniblock:data:v1']).persons).length,
+    };
+  });
+  const defaults = { disabled: false, checked: withWork, scope: withWork ? 'current' : '',
+    pressed: 'false', feedbackIds: [], persons: 0 };
+  assert.equal(await analyze(), true);
+  assert.deepEqual(await state(), defaults);
+  await row.locator('.ob-ai-reject').click();
+  await page.locator('#ob-ai-feedback .ob-ai-feedback-skip').click();
+  const recorded = await state();
+  assert.equal(recorded.feedbackIds.length, 1);
+  assert.deepEqual(recorded, { ...defaults, disabled: true, checked: false, pressed: 'true', feedbackIds: recorded.feedbackIds });
+  await page.evaluate(() => window.OB.ai.closeReview());
+  assert.equal(await analyze(), true);
+  assert.deepEqual(await state(), recorded, '重审同一容器应识别原反馈');
+  await row.locator('.ob-ai-reject').click();
+  assert.deepEqual(await state(), defaults, '撤销应恢复原默认范围和勾选状态');
+  if (!withWork) {
+    await row.locator('input[type="checkbox"]').check();
+    await page.locator('#ob-ai-review .ob-ai-confirm').click();
+    assert.equal(await page.locator('#ob-ai-review').count(), 1, '只勾选未选范围时必须留在审核');
+    assert.deepEqual(await state(), { ...defaults, checked: true }, '未选范围不能写入名单');
+  }
+}
+
 // 复用 AI-20/22 的人工合成弹幕和卡片。每例重载独立 GM，只有一条全局操作。
 async function checkGlobalUndo(page, mode) {
   await page.goto('https://www.bilibili.com/video/ai-screening-fixture');
@@ -214,6 +282,10 @@ async function checkGlobalUndo(page, mode) {
   else report.fail.push('AI-11 userscript 直连 API 或本机 Key 边界缺失');
   const browser = await launchChromium({ headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu'] });
   const page = await browser.newPage();
+  const providerResponses = [];
+  page.on('response', response => {
+    if (response.url() === PROVIDER_URL) providerResponses.push(response.status());
+  });
   page.on('console', (message) => {
     const type = message.type();
     if (type !== 'error' && type !== 'warning') return;
@@ -266,12 +338,24 @@ async function checkGlobalUndo(page, mode) {
         contentType: 'application/json; charset=utf-8',
         body: JSON.stringify({
           choices: [{ message: { content: JSON.stringify({
+            schemaVersion: 1,
             items: (Array.isArray(input.items) ? input.items : []).flatMap((item) => {
-              const rules = Array.isArray(input.rules) ? input.rules.join(' ') : '';
               const text = String(item && item.text || '');
-              const shouldBlock = (rules.includes('引战') && text.includes('引战'))
-                || (rules.includes('拉踩') && text.includes('拉踩'));
-              return shouldBlock ? [{ id: item.id, decision: 'block', confidence: text.includes('拉踩') ? 0.74 : 0.96, reason: text.includes('拉踩') ? '命中页面附加规则' : '命中预设规则' }] : [];
+              const keyword = ['引战', '拉踩'].find(word => text.includes(word) && input.rules.includes('不许' + word));
+              if (!keyword) return [];
+              // 仅此负例刻意省略 matchedRuleIds，不能沿用无语境旧协议。
+              if (input.rules.includes('人工合成旧协议负例')) {
+                return [{ id: item.id, decision: 'block', claimType: 'policy_violation',
+                  ruleMatched: true, contextSufficiency: 'not_applicable', confidence: 0.96, reason: '命中预设规则' }];
+              }
+              return [{
+                id: item.id, decision: 'block', confidence: keyword === '拉踩' ? 0.74 : 0.96,
+                claimType: 'policy_violation', ruleMatched: true,
+                verificationStatus: 'not_applicable', verificationMethod: 'none',
+                matchedRuleIds: [input.ruleCatalog.find(rule => rule.text === '不许' + keyword).id],
+                contextSufficiency: item.context || input.contextCatalog?.defaults ? 'sufficient' : 'not_applicable',
+                reason: keyword === '拉踩' ? '命中页面附加规则' : '命中预设规则',
+              }];
             }),
           }) } }],
         }),
@@ -303,6 +387,8 @@ async function checkGlobalUndo(page, mode) {
       pillShown,
       candidates: inputs.length,
       disabledCandidates: inputs.filter((input) => input.disabled).length,
+      noImplicitGlobal: inputs.filter(input => !input.disabled).every(input =>
+        !input.checked && input.closest('.ob-ai-candidate').querySelector('.ob-ai-candidate-scope').value === ''),
       bodies: window.__aiBodies || [],
     };
   });
@@ -316,8 +402,23 @@ async function checkGlobalUndo(page, mode) {
     report.pass.push('AI-1A userscript 默认使用 API 直连且已读取本机 Key，不再依赖历史网关');
   } else report.fail.push('AI-1A 非正式扩展错误开放设备直连 API：' + JSON.stringify(initial.status));
   if (initial.review && initial.candidates === 3 && initial.disabledCandidates === 1
-    && initial.autoPopupSuppressed && initial.pillShown) report.pass.push('AI-2 自动候选不再自动弹窗，等在待审浮条；手动打开后可靠身份可选、无身份候选禁用');
-  else report.fail.push('AI-2 自动候选审核形态不符合预期：' + JSON.stringify({ review: initial.review, candidates: initial.candidates, disabled: initial.disabledCandidates, autoPopupSuppressed: initial.autoPopupSuppressed, pillShown: initial.pillShown, status: initial.status }));
+    && initial.noImplicitGlobal && initial.autoPopupSuppressed && initial.pillShown) report.pass.push('AI-2 自动候选等在待审浮条，无作品时可靠身份未勾选且须选范围、无身份候选禁用');
+  else report.fail.push('AI-2 自动候选审核形态不符合预期：' + JSON.stringify({ review: initial.review, candidates: initial.candidates, disabled: initial.disabledCandidates, noImplicitGlobal: initial.noImplicitGlobal, autoPopupSuppressed: initial.autoPopupSuppressed, pillShown: initial.pillShown, status: initial.status }));
+  // AI-24 只看第一次自动分析。后续切页可能恰好在加载下一批，不能借用那一批的成败。
+  // 同时比对线上格式的实际请求体、HTTP 响应、审核结果和按 URL 核销的控制台记录。
+  const sameBody = initial.bodies.length === 2 && JSON.stringify(initial.bodies[0]) === JSON.stringify(initial.bodies[1]);
+  const recovered = initial.status?.source === 'auto' && initial.status.analyzed === 5
+    && initial.status.pendingCount === 3 && !initial.status.lastError && initial.review && initial.candidates === 3;
+  const retryExercised = provider429Responses === 1 && providerAttempts === 2
+    && providerResponses.join(',') === '429,200' && sameBody;
+  const exemptionSettled = expectedProvider429Console === 0 && report.expectedConsole.length === provider429Responses;
+  if (retryExercised && exemptionSettled && recovered) {
+    report.pass.push('AI-24 首批同一请求 429 后重试一次返回 200，分析 5 条、待审 3 条，按 URL 核销一次限流错误');
+  } else report.fail.push('AI-24 直连重试或 429 豁免核销异常：providerAttempts=' + providerAttempts
+    + ' responses=' + providerResponses.join(',') + ' sameBody=' + sameBody
+    + ' provider429Responses=' + provider429Responses + ' 未核销豁免=' + expectedProvider429Console
+    + ' expectedConsole=' + report.expectedConsole.length + ' recovered=' + recovered);
+
   const serializedBodies = JSON.stringify(initial.bodies);
   if (initial.bodies.length >= 1 && !/(bili:uid|bili:dmhash|space\.bilibili|"keys"|"uid"|"mid"|"hash")/i.test(serializedBodies)) report.pass.push('AI-3 发往 API 的请求只包含规则/临时项目/文本，不含身份键');
   else report.fail.push('AI-3 AI 请求疑似携带身份字段：' + serializedBodies.slice(0, 1000));
@@ -338,6 +439,7 @@ async function checkGlobalUndo(page, mode) {
         disabled: !!(button && button.disabled),
         inputDisabled: !!(input && input.disabled),
         checked: !!(input && input.checked),
+        scope: row.querySelector('.ob-ai-candidate-scope').value,
         rowFeedback: row && row.dataset.feedback || '',
         feedbackCount: feedback.length,
         mainData: String(window.__gm && window.__gm['omniblock:data:v1'] || ''),
@@ -362,18 +464,19 @@ async function checkGlobalUndo(page, mode) {
     && rejectToggle.recorded.inputDisabled && !rejectToggle.recorded.checked
     && rejectToggle.recorded.rowFeedback === 'negative' && rejectToggle.recorded.feedbackCount === 1
     && !rejectToggle.withdrawn.active && !rejectToggle.withdrawn.disabled
-    && !rejectToggle.withdrawn.inputDisabled && rejectToggle.withdrawn.checked
+    && !rejectToggle.withdrawn.inputDisabled && !rejectToggle.withdrawn.checked && rejectToggle.withdrawn.scope === ''
     && !rejectToggle.withdrawn.rowFeedback && rejectToggle.withdrawn.feedbackCount === 0
     && rejectToggle.rerecorded.active && !rejectToggle.rerecorded.disabled
     && rejectToggle.rerecorded.feedbackCount === 1
     && !rejectToggle.restored.active && !rejectToggle.restored.disabled
-    && !rejectToggle.restored.inputDisabled && rejectToggle.restored.checked
+    && !rejectToggle.restored.inputDisabled && !rejectToggle.restored.checked && rejectToggle.restored.scope === ''
     && rejectToggle.restored.feedbackCount === 0
     && !/bili:(?:uid|dmhash):/.test(rejectToggle.restored.mainData)) {
     report.pass.push('AI-19 审核“不屏蔽”灰态可点击撤销，反馈可再次记录且候选恢复可选');
   } else report.fail.push('AI-19 负向反馈切换异常：' + JSON.stringify(rejectToggle));
 
   if (initial.review) {
+    await selectGlobalRows(page);
     await page.locator('#ob-ai-review .ob-ai-confirm').click();
     await page.waitForFunction(() => {
       const state = window.__gm && window.__gm['omniblock:data:v1'];
@@ -502,6 +605,7 @@ async function checkGlobalUndo(page, mode) {
     && pageRule.text.some((text) => String(text).includes('晚到引战内容'))) report.pass.push('AI-5 页面附加规则与预设规则合并分析当前页，并保留无身份候选的安全提示');
   else report.fail.push('AI-5 页面附加规则候选异常：' + JSON.stringify(pageRule));
   if (pageRule.rows) {
+    await selectGlobalRows(page);
     await page.evaluate(() => {
       window.__cardCalls.length = 0;
       window.__cardDelayMs = 700;
@@ -599,6 +703,7 @@ async function checkGlobalUndo(page, mode) {
       .some((node) => /AI弹幕路由拉踩内容/.test(node.textContent || '')));
     let routeState = { hash: false, uid: false, background: null, statusNode: false };
     if (routeCandidate) {
+      await selectGlobalRows(page);
       await page.evaluate(() => { window.__cardCalls.length = 0; window.__cardDelayMs = 1500; });
       await page.locator('#ob-ai-review .ob-ai-confirm').click();
       await page.evaluate(() => { history.pushState({}, '', '/video/ai-screening-route-cancel'); });
@@ -642,22 +747,6 @@ async function checkGlobalUndo(page, mode) {
     && Number.isFinite(Number(timing.providerMs)) && Number(timing.providerMs) >= 0) {
     report.pass.push('AI-21 AI 分析日志拆分记录采集、API 和总耗时，不含正文或身份键');
   } else report.fail.push('AI-21 AI 分析耗时日志缺少分段字段：' + JSON.stringify(timing));
-
-  const recovered = await page.evaluate(() => {
-    const status = window.OB && window.OB.ai ? window.OB.ai.status() : null;
-    return !!status && (status.analyzed > 0 || status.candidates > 0 || status.state === 'review' || status.state === 'idle');
-  });
-  // 加强断言（Task 4.3）：mock 必须真实发出恰好一次 429（否则重试路径未被考
-  // 验），分析必须靠第二次请求完成；同时该 429 的浏览器资源 console error
-  // 必须全部经 URL 精确豁免核销，不允许豁免额度残留或未核销的真实错误。
-  const retryExercised = provider429Responses === 1 && providerAttempts >= 2;
-  const exemptionSettled = expectedProvider429Console === 0 && report.expectedConsole.length === provider429Responses;
-  if (retryExercised && exemptionSettled && recovered) {
-    report.pass.push('AI-24 直连请求恰好一次 429 后自动重试，分析靠第二次请求完成；429 资源 console error 已按 URL 全量豁免核销');
-  } else report.fail.push('AI-24 直连重试或 429 豁免核销异常：providerAttempts=' + providerAttempts
-    + ' provider429Responses=' + provider429Responses + ' 未核销豁免=' + expectedProvider429Console
-    + ' expectedConsole=' + report.expectedConsole.length + ' recovered=' + recovered);
-
   }
   // 上一页的首轮、评论增量和弹幕增量已经用完三批。在新的合成页保留
   // 首轮 + 滚动 + 点击三个独立的包，继续逐条核对请求内容和累计状态。
@@ -760,6 +849,15 @@ async function checkGlobalUndo(page, mode) {
   } else report.fail.push('AI-18 B站嵌套子评论点击增量分析异常：' + JSON.stringify(nestedClickComment));
   await page.evaluate(() => window.OB.ai.closeReview());
 
+  for (const withWork of [false, true]) {
+    const label = withWork ? '有作品' : '无作品';
+    try {
+      await checkReviewFeedback(page, withWork);
+      report.pass.push('OB-AI-019 ' + label + '同页同容器重审识别不屏蔽，撤销恢复默认选择');
+    } catch (error) {
+      report.fail.push('OB-AI-019 ' + label + '审核异常：' + error.message);
+    }
+  }
   for (const [mode, label] of [['bar', '浮条立即撤销'], ['recent', '最近操作立即撤销'], ['completed', '后台完成后撤销']]) {
     try {
       await checkGlobalUndo(page, mode);

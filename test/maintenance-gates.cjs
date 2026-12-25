@@ -8,7 +8,7 @@ const vm = require('node:vm');
 const baseline = require('../scripts/local-regressions.cjs');
 const root = path.resolve(__dirname, '..');
 
-function simulate(file, args, { source, hash, ancestor = true, missing } = {}) {
+function simulate(file, args, { source, hash, ancestor = true, missing, oversized } = {}) {
   const calls = [], messages = [];
   const stop = {};
   let exit = 0;
@@ -20,6 +20,7 @@ function simulate(file, args, { source, hash, ancestor = true, missing } = {}) {
     },
     readFileSync(name, enc) {
       if (source != null && path.resolve(name) === path.join(root, 'omniblock.user.js')) return source;
+      if (oversized && path.resolve(name) === path.resolve(root, oversized)) return '测'.repeat(9000);
       const text = fs.readFileSync(name, enc);
       return hash && path.basename(name) === 'CURRENT.md'
         ? text.replace(/(当前候选源码 SHA-256：.)([a-f0-9]{64})/, (_, prefix) => prefix + hash)
@@ -56,6 +57,12 @@ function simulate(file, args, { source, hash, ancestor = true, missing } = {}) {
 const lf = fs.readFileSync(path.join(root, 'omniblock.user.js'), 'utf8').replace(/\r\n/g, '\n');
 const hash = crypto.createHash('sha256').update(lf).digest('hex');
 const docs = (source, ancestor) => simulate('docs-check.cjs', [], { hash, source, ancestor });
+for (const file of ['README.md', 'PROTOCOL.md', 'REPRESENTATION.md', 'BLIND.md']) {
+  const oversized = 'scripts/context-lab/' + file;
+  const check = simulate('docs-check.cjs', [], {hash, source:lf, oversized});
+  assert.equal(check.exit, 1);
+  assert.ok(check.output.includes(oversized + ' 超出'), '缺少语境文档大小门禁 ' + file);
+}
 for (const source of [lf, lf.replace(/\n/g, '\r\n')]) {
   const check = docs(source);
   assert.equal(check.exit, 0, check.output);

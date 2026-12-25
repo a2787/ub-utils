@@ -1,22 +1,16 @@
 /* OB-STORE-002 / OB-UI-005 | structure regression
- * 人工合成 GM 和空白文档。只读本地 v0.64.0 公开提交，不 fetch、不连接用户会话、不使用真实名单。
+ * 人工合成 GM 和空白文档。只读本地 v0.64.1 和 v0.64.0 公开提交，不 fetch、不连接用户会话、不使用真实名单。
  * 运行 node test/userscript-upgrade.cjs，需本地已包含该 Git 对象。
  */
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
-const { createHash } = require('node:crypto');
+const { previous, legacy, readRelease } = require('./upgrade-baselines.cjs');
 const { ROOT, launchChromium } = require('./runtime.cjs');
 
-const base = 'b9a7e3ed61bf3726c52c6ce164c5b3b89b18354a';
-const released = execFileSync('git', ['show', base + ':omniblock.user.js'], {
-  cwd: ROOT, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024, env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
-});
-assert.equal(createHash('sha256').update(released).digest('hex'),
-  '45751d9a0e30777af6a0db484eefab7792c01035a0b1d83e7f460aaf602063b8');
 const candidate = fs.readFileSync(path.join(ROOT, 'omniblock.user.js'), 'utf8');
+assert.equal(candidate.match(/@version\s+([\d.]+)/)[1], '0.65.0');
 const scenario = 'https://www.bilibili.com/video/upgrade-fixture';
 const main = 'omniblock:data:v1', backup = 'omniblock:backup:v1', history = 'omniblock:recent-actions:v1';
 const profile = 'omniblock:ai-prompt-profile:v1', feedback = 'omniblock:ai-feedback:v1';
@@ -70,7 +64,13 @@ async function mainTest() {
       !!__gm[p], !!__gm[f], !!OB.ai.prompt.getPersonalization(), !!document.getElementById('ob-gear'),
     ], [profile, feedback]), [true, true, true, true], '首次写入本页通知不能使启动中的提示词状态失效');
     await close(clean);
-    const old = await load(released, {});
+    for (const base of [previous, legacy]) await upgrade(base);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+
+  async function upgrade(base) {
+    const owned = base === previous;
+    const old = await load(readRelease(base), {}, owned);
     const before = await old.evaluate(() => {
       const { Store, recentActions, ai } = window.OB;
       Store.setSetting('localBackupEnabled', true);
@@ -82,7 +82,10 @@ async function mainTest() {
       return window.__gm;
     });
     assert.equal(JSON.parse(before[history]).length, 1);
-    assert.equal(JSON.parse(before[history])[0].owners, undefined);
+    const record = JSON.parse(before[history])[0];
+    const [owner] = Object.keys(JSON.parse(before[main]).persons);
+    assert.ok(owner);
+    assert.deepEqual(record.owners, owned ? [owner] : undefined);
     assert.equal(JSON.parse(before[feedback]).events.length, 1);
     assert.ok(JSON.parse(before[backup]).snapshots.length >= 2);
     await close(old);
@@ -90,17 +93,28 @@ async function mainTest() {
     const updated = await load(candidate, before);
     const upgraded = await updated.evaluate(() => {
       const { Store, recentActions, ai } = window.OB;
-      const undone = recentActions.undoLast().ok;
+      const actions = recentActions.list().map(item => item.id);
       const person = Object.values(Store.persons())[0];
-      return { undone, ids: person.identities, note: person.note, skip: Store.getSetting('skipCap'),
+      return { actions, ids: person.identities, note: person.note, skip: Store.getSetting('skipCap'),
         criteria: ai.prompt.getProfile().blockCriteria, feedback: ai.prompt.status().unknown,
         healthy: !Store.hasUnconfirmedWrites(), values: window.__gm };
     });
     const { values, ...summary } = upgraded;
-    assert.deepEqual(summary, { undone: false, ids: ['bili:uid:111'], note: '人工备注', skip: 14,
+    assert.deepEqual(summary, { actions: owned ? [record.id] : [], ids: ['bili:uid:111'], note: '人工备注', skip: 14,
       criteria: ['人工合成规则'], feedback: 1, healthy: true });
-    for (const key of [main, backup, profile, feedback, history]) {
-      assert.ok(before[key] && values[key] === before[key], key + ' 首次加载后发生变化');
+    function unchanged(actual, stage) {
+      for (const key of [main, backup, profile, feedback, history]) {
+        assert.ok(before[key] && actual[key] === before[key], key + stage + '发生变化');
+      }
+    }
+    unchanged(values, '首次加载后');
+    if (!owned) {
+      const refused = await updated.evaluate(() => ({
+        result: OB.recentActions.undoLast(), ids: [...OB.Store.allIdentities()], values: window.__gm,
+      }));
+      assert.deepEqual(refused.result, { ok: false, removed: 0 });
+      assert.deepEqual(refused.ids, ['bili:uid:111']);
+      unchanged(refused.values, '拒绝撤销后');
     }
     const saved = await updated.evaluate(() => {
       const added = window.OB.Store.addIdentities(['bili:uid:222'], '第二人');
@@ -115,10 +129,18 @@ async function mainTest() {
       return { removed, ids: [...Store.allIdentities()], recent: recentActions.list().length,
         backups: Store.backupStatus().count };
     });
-    assert.deepEqual(after, { removed: 1, ids: ['bili:uid:111'], recent: 0, backups: 5 });
+    assert.deepEqual(after, { removed: 1, ids: ['bili:uid:111'], recent: owned ? 1 : 0, backups: 5 });
+    if (owned) {
+      const original = await reloaded.evaluate(() => {
+        const { Store, recentActions } = window.OB;
+        const result = recentActions.undoLast();
+        return { result, ids: [...Store.allIdentities()], recent: recentActions.list().length };
+      });
+      assert.deepEqual(original, { result: { ok: true, removed: 1, persisted: true }, ids: [], recent: 0 });
+    }
     await close(reloaded);
     assert.deepEqual(errors, []);
-    console.log('structure regression: v0.64.0 -> candidate -> reload, 5 unchanged GM values, exact undo, 5 snapshots');
-  } finally { await browser.close(); }
+    console.log('structure regression: v' + base.version + ' -> v0.65.0 -> reload, 5 unchanged GM values, 5 snapshots after new undo, old undo', owned ? 'persisted' : 'refused');
+  }
 }
 mainTest().catch(error => { console.error(error); process.exitCode = 1; });

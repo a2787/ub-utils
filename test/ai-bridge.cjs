@@ -4,6 +4,7 @@
  * 旧实现会等完整 watchdog 才报“请求超时”；当前实现应立即指出浏览器桥接不可用。
  * 运行：node test/ai-bridge.cjs
  */
+require('./ai-bridge-schema.cjs');
 const { launchChromium, ROOT } = require('./runtime.cjs');
 const fs = require('node:fs');
 const path = require('node:path');

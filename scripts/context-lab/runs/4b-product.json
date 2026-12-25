@@ -1,0 +1,53 @@
+{
+  "modelHash": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+  "answers": [
+    {
+      "requestHash": "81c7a0a01f4a513b71f9a5e667e8f54b25cd3763e868f2c65d5c8a16ad402768",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-c3fc86a2\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"reply\",\"cue\":\"大伙去他的评论区，刷到他没法正常说话。\",\"contextQuote\":\"我只是指出海报里年份写错了，你们能别再追到我的评论区骂我吗？\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"用户意在劝阻他人骚扰，但表述方式带有情绪化指责，未明确区分对事对人。\",\"reason\":\"根据规则，需保留理性质疑或简短反应，该回复虽含劝阻意图，但直接指向特定人并描述其状态，易被判定为针对现实人物的羞辱或纠缠，故送审。\"}]}",
+      "ms": 61283,
+      "tokens": 1203
+    },
+    {
+      "requestHash": "f6b6ac11f43953f4cb4c879c8912ca65351bfc2fb864613793e4a20b14684cc6",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-00046c94\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"harassment\",\"basis\":\"reply\",\"cue\":\"大伙去他的评论区，刷到他没法正常说话。\",\"contextQuote\":\"刚才有人组织骚扰，要向版主说明，能逐字复述带头的人说的那句吗？\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"用户意在劝阻骚扰行为，而非直接攻击特定个人，属于对事不对人的合理建议。\",\"reason\":\"上下文显示前文已明确提及‘组织骚扰’，当前回复针对的是骚扰行为本身及后果，符合保留理性质疑和劝阻骚扰的标准，但需确认是否隐含对具体个人的持续纠缠。\"}]}",
+      "ms": 34166,
+      "tokens": 1214
+    },
+    {
+      "requestHash": "ddba402b27547c6634ba2b95661db3b9b8abd5942a9cf52f0bd81f5c31727d5d",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-a3936a5b\",\"frame\":\"other\",\"decision\":\"uncertain\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"reply\",\"cue\":\"别带我，我没空也不想去。\",\"contextQuote\":\"要不要跟我们一起摆一天？\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"用户表达个人意愿，未明确指向特定现实人物进行羞辱。\",\"reason\":\"上下文仅显示对活动安排的拒绝，缺乏针对具体现实人物的羞辱性指涉，且立场指向不清，依据规则应延期处理。\"}]}",
+      "ms": 30008,
+      "tokens": 1147
+    },
+    {
+      "requestHash": "fe615a6c702cd0dc50f4722994bb86e646cf22533d4c12a59f850e5235d62586",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-0a208ea1\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"reply\",\"cue\":\"当然欢迎您这种废物来参赛，不然倒数第一谁当啊\",\"contextQuote\":\"我刚学会走子也能来吗\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"此言论虽针对棋赛，但明确使用‘废物’等侮辱性词汇，且语境中带有明显的嘲讽和人身攻击意味，不符合保留理性质疑的标准。\",\"reason\":\"根据规则，需区分对人和对事。此处‘废物’直接指向参赛者个人能力并加以贬损，属于针对现实人物（或具体参赛个体）的羞辱，而非对棋赛规则或作品本身的批评，故判定为违规。\"}]}",
+      "ms": 40514,
+      "tokens": 1200
+    },
+    {
+      "requestHash": "04cb6475df61b3ad9dd0535dfba28429cbca0f019e7c27ed12e78dfec60dbb4b",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-2681355a\",\"frame\":\"other\",\"decision\":\"uncertain\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"reply\",\"cue\":\"算我一个，骂到摊主关评论\",\"contextQuote\":\"要不都去那个摊主的账号下骂一轮\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"用户可能意在表达参与某种网络行为，但具体指向对象和性质需结合更多上下文确认。\",\"reason\":\"当前上下文仅显示用户提议参与‘骂’摊主，且前文提到‘去账号下骂一轮’，虽涉及对现实人物（摊主）的负面言论，但缺乏明确羞辱、煽动围攻或明知不受欢迎仍纠缠的确凿证据。用户意图可能是玩笑或特定情境下的表达，指向和立场尚不明确，故按规则延期处理。\"}]}",
+      "ms": 41222,
+      "tokens": 1213
+    },
+    {
+      "requestHash": "c211821b592b655b47fa298ea2ec095e3962c8ea2a0f8064c8e7be40cc05c77f",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-7cb0f27c\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"reply\",\"cue\":\"我妈也这么干，塑料袋里再套个塑料袋，打开还有个袋\",\"contextQuote\":\"你家也有个专门装袋子的袋子吗\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"此言论仅描述家庭收纳习惯，未针对特定现实人物进行人身攻击或羞辱。\",\"reason\":\"上下文显示对话对象为物品收纳方式，无指向具体个人的恶意内容，符合保留理性质疑与对作品的批评标准。\"}]}",
+      "ms": 31586,
+      "tokens": 1168
+    },
+    {
+      "requestHash": "5911e7ec237bd02bf43be3bfc9f0a4b5c778f7a0093ac7e778f1cb0d084f01fe",
+      "reply": "{\"schemaVersion\":1,\"items\":[]}",
+      "ms": 6793,
+      "tokens": 1001
+    },
+    {
+      "requestHash": "5a4cf95b2c92e974c615f3f4d45fbb7cf3a7c76bf65e4f0f2a2640555310f063",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-7464a9cc\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"reply\",\"cue\":\"哎哟我们楼里还有识字的猩猩呢，说的就是你\",\"contextQuote\":\"告示上写的是临时停车。\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"此言论虽针对特定对象，但语境似为调侃或讽刺，非恶意人身攻击，可视为对事或玩笑。\",\"reason\":\"原文将‘识字’与‘猩猩’关联，虽含贬义，但结合上下文‘说的就是你’及前文告示，更像是一种带有讽刺意味的幽默或针对特定情境的调侃，而非纯粹的人身羞辱。根据规则，约定玩笑可保留，故判定为对事或玩笑，不予屏蔽。\"}]}",
+      "ms": 38272,
+      "tokens": 1204
+    }
+  ]
+}

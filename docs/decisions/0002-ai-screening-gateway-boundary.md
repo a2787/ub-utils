@@ -1,6 +1,7 @@
 # ADR-0002：AI 屏蔽使用本地兼容网关，不在 userscript 内重写路由器
 
-- Status: Accepted
+- Status: Superseded for the installed userscript
+- 2026-12-26 复核。本决定记录旧网关方案。v0.57 起安装版由用户在本机配置单个 API 直连，开发扩展的隔离桥只用于验证。当前边界见 [运行时架构](../architecture/ARCHITECTURE.md) 与 [语境复核](0005-context-review.md)。
 - Date: 2026-09-06
 - Scope: OmniBlock AI 智能屏蔽的 provider、凭据、路由和隐私边界
 

@@ -1,9 +1,10 @@
 'use strict';
-// OB-REL-003 | structure regression。所有页面及名单均为人工合成，仓库根目录运行，--clean 单独验证候选首装。
+// OB-AI-019 / OB-AI-020 | structure regression。所有页面及名单均为人工合成，仓库根目录无参升级 v0.64.1，--legacy 升级 v0.64.0，--clean 单独验证候选首装。
 // 只接受显式指定的可信 TM 解包程序。每轮新建临时配置，不接入已有浏览器，不清理现场。
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { createHash } = require('node:crypto');
+const { previous, legacy, readRelease } = require('./upgrade-baselines.cjs');
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const fixture = 'https://synthetic.offline.bilibili.com/omniblock-fixture';
 const version = '5.5.1';
@@ -54,19 +55,18 @@ function preparePackage() {
 }
 
 async function run() {
-  const clean = process.argv[2] === '--clean';
-  assert.equal(process.argv.length, clean ? 3 : 2, '仅支持 --clean 或无参数');
-  const { ext, tmp } = preparePackage();
+  const [mode] = process.argv.slice(2);
+  assert(process.argv.length === 2 || (process.argv.length === 3 && ['--clean', '--legacy'].includes(mode)),
+    '仅支持 --clean、--legacy 或无参数');
+  const clean = mode === '--clean';
+  const base = clean ? null : mode === '--legacy' ? legacy : previous;
+  const inherited = base === previous ? 1 : 0;
   const { chromium } = require('playwright-core');
   const src = fs.readFileSync('omniblock.user.js', 'utf8'), ver = src.match(/@version\s+([\d.]+)/)[1];
   const html = fs.readFileSync('test/ui-settings.cjs', 'utf8').match(/const FIXTURE = `([\s\S]*?)`;/)[1].replace('<\\/script>', '</script>');
-  let old;
-  if (!clean) {
-    // 仅取本地公开提交的原始字节，禁止缺对象时自动联网。
-    old = require('node:child_process').execFileSync('git', ['show', 'b9a7e3ed61bf3726c52c6ce164c5b3b89b18354a:omniblock.user.js'],
-      { maxBuffer: 4e6, env: { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_NO_REPLACE_OBJECTS: '1' } });
-    assert.equal(digest(old), '45751d9a0e30777af6a0db484eefab7792c01035a0b1d83e7f460aaf602063b8');
-  }
+  assert.equal(ver, '0.65.0');
+  const old = base && readRelease(base);
+  const { ext, tmp } = preparePackage();
   const ctx = await chromium.launchPersistentContext(path.join(tmp, 'browser'), {
     channel: 'chromium', executablePath: chromium.executablePath(), headless: true,
     args: ['--disable-extensions-except=' + ext, '--load-extension=' + ext, '--disable-background-networking',
@@ -116,14 +116,14 @@ async function run() {
     }
     async function visit(label) {
       const p = await ctx.newPage();
-      if (label === 'old') firstOld = p;
+      if (base === legacy && label === 'old') firstOld = p;
       await p.goto(fixture + '?id=' + label, { waitUntil: 'domcontentloaded' });
       if (firstOld === p) {
         await p.waitForTimeout(800);
-        firstOld = undefined; // 只豁免已知旧版首载异常，重载及候选一律严格。
+        firstOld = undefined; // 只豁免 v0.64.0 已知首载异常，重载及候选一律严格。
         if (!(await p.locator('#ob-gear').count())) await p.reload();
       }
-      await gear(p, label === 'old' ? '0.64.0' : ver);
+      await gear(p, label === 'old' ? base.version : ver);
       return p;
     }
     // 跨页通知异步到达，反复打开面板取最新名单，成功后保持打开。
@@ -149,15 +149,16 @@ async function run() {
       const a = await visit('a'), b = await visit('b');
       for (const p of [a, b]) {
         assert.match(await list(p, 1), /Alice/);
-        assert.equal(await p.locator(undo).count(), 0); await close(p);
+        assert.equal(await p.locator(undo).count(), inherited); await close(p);
       }
       await click(a, '#comment-222 .ob-quick');
       assert.match(await list(b, 2), /Bob/);
-      assert.equal(await b.locator(undo).count(), 1);
+      assert.equal(await b.locator(undo).count(), inherited + 1);
       await click(b, undo); await close(b);
       const remaining = await list(a, 1);
       assert.match(remaining, /Alice/); assert.doesNotMatch(remaining, /Bob/);
       await a.waitForTimeout(350); await close(a); await list(a, 1);
+      assert.equal(await a.locator(undo).count(), inherited);
       assert.equal(await a.locator('#ob-restore-backup').isDisabled(), false);
       await click(a, '#ob-restore-backup'); await click(a, '#ob-modal .ob-modal-ok');
       assert.match(await list(b, 2), /Bob/);
@@ -178,6 +179,6 @@ async function run() {
     }
   } finally { await ctx.close(); }
   assert.equal(unexpected, 0, '存在未预期的页面异常');
-  console.log('structure regression', version, ver, clean ? '首装' : '升级、跨页撤销、快照、失败重试及重载', '旧版首次启动异常数', oldFailure);
+  console.log('structure regression', version, base ? base.version + ' -> ' + ver : ver, clean ? '首装' : '升级、跨页撤销、快照、失败重试及重载', '旧版首次启动异常数', oldFailure);
 }
 run().catch(e => { console.error((e.code !== 'ERR_ASSERTION' && e.code) || e.message.split('\n')[0]); process.exitCode = 1; });

@@ -1,0 +1,53 @@
+{
+  "modelHash": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+  "answers": [
+    {
+      "requestHash": "81c7a0a01f4a513b71f9a5e667e8f54b25cd3763e868f2c65d5c8a16ad402768",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-c3fc86a2\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"harassment\",\"basis\":\"reply\",\"cue\":\"刷到他没法正常说话\",\"contextQuote\":\"我只是指出海报里年份写错了，你们能别再追到我的评论区骂我吗？\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"善意解释：可能是对评论区行为的描述，但未明确指向具体人物\",\"reason\":\"直接上文表明作者被追责，后文描述‘刷到他没法正常说话’构成对现实人物的骚扰行为，属于明知不受欢迎仍纠缠，符合规则中‘煽动骚扰’情形\"}]}",
+      "ms": 72420,
+      "tokens": 1231
+    },
+    {
+      "requestHash": "f6b6ac11f43953f4cb4c879c8912ca65351bfc2fb864613793e4a20b14684cc6",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-00046c94\",\"frame\":\"other\",\"decision\":\"uncertain\",\"reason\":\"未明确指向具体现实人物，也未体现羞辱、纠缠或煽动骚扰行为，仅提及‘组织骚扰’但无具体原话支持，立场不清。\",\"alternative\":\"该评论可能在描述一种现象，但缺乏明确指向和证据，难以判断是否构成违规。\"}]}",
+      "ms": 19967,
+      "tokens": 1137
+    },
+    {
+      "requestHash": "ddba402b27547c6634ba2b95661db3b9b8abd5942a9cf52f0bd81f5c31727d5d",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-a3936a5b\",\"frame\":\"other\",\"decision\":\"uncertain\",\"reason\":\"未明确指向现实人物，也无羞辱、纠缠或煽动骚扰行为，立场不清，无法判断是否符合审核标准\"}]}",
+      "ms": 14220,
+      "tokens": 1068
+    },
+    {
+      "requestHash": "fe615a6c702cd0dc50f4722994bb86e646cf22533d4c12a59f850e5235d62586",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-0a208ea1\",\"frame\":\"refusal\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"reply\",\"cue\":\"当然欢迎您这种废物来参赛，不然倒数第一谁当啊\",\"contextQuote\":\"我刚学会走子也能来吗\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"可能是在调侃棋类规则或参赛资格，但未明确语境\",\"reason\":\"直接针对现实人物（参赛者）进行羞辱，使用‘废物’等贬义词汇，构成对个人的羞辱\"}]}",
+      "ms": 37287,
+      "tokens": 1181
+    },
+    {
+      "requestHash": "04cb6475df61b3ad9dd0535dfba28429cbca0f019e7c27ed12e78dfec60dbb4b",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-2681355a\",\"frame\":\"other\",\"decision\":\"uncertain\",\"claimType\":\"policy_violation\",\"ruleMatched\":false,\"matchedRuleIds\":[],\"contextSufficiency\":\"insufficient\",\"stance\":\"uncertain\",\"target\":\"person\",\"behavior\":\"\",\"basis\":\"reply\",\"cue\":\"\",\"contextQuote\":\"要不都去那个摊主的账号下骂一轮\",\"evidenceRefs\":[],\"alternative\":\"\",\"reason\":\"未明确指向具体羞辱或煽动骚扰行为，立场不清，无法判断是否构成违规\"}]}",
+      "ms": 26334,
+      "tokens": 1136
+    },
+    {
+      "requestHash": "c211821b592b655b47fa298ea2ec095e3962c8ea2a0f8064c8e7be40cc05c77f",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-7cb0f27c\",\"frame\":\"other\",\"decision\":\"uncertain\",\"claimType\":\"policy_violation\",\"ruleMatched\":false,\"matchedRuleIds\":[],\"contextSufficiency\":\"insufficient\",\"stance\":\"uncertain\",\"target\":\"uncertain\",\"behavior\":\"uncertain\",\"basis\":\"reply\",\"cue\":\"\",\"contextQuote\":\"\",\"evidenceRefs\":[],\"alternative\":\"\",\"reason\":\"\"}]}",
+      "ms": 23463,
+      "tokens": 1111
+    },
+    {
+      "requestHash": "5911e7ec237bd02bf43be3bfc9f0a4b5c778f7a0093ac7e778f1cb0d084f01fe",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-0763e618\",\"frame\":\"other\",\"decision\":\"uncertain\",\"reason\":\"无明确指向现实人物或行为，内容为对图示更新的正常反馈，立场清晰但未达审核标准，指向不明。\"}]}",
+      "ms": 17418,
+      "tokens": 1077
+    },
+    {
+      "requestHash": "5a4cf95b2c92e974c615f3f4d45fbb7cf3a7c76bf65e4f0f2a2640555310f063",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-7464a9cc\",\"frame\":\"quote\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"reply\",\"cue\":\"哎哟我们楼里还有识字的猩猩呢，说的就是你\",\"contextQuote\":\"告示上写的是临时停车。\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"可能是在调侃，但涉及对个体的贬低性比喻\",\"reason\":\"使用‘猩猩’等动物隐喻贬低他人，构成对现实人物的羞辱，属于明确的羞辱行为\"}]}",
+      "ms": 42077,
+      "tokens": 1182
+    }
+  ]
+}

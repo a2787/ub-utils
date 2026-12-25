@@ -25,9 +25,15 @@ AGENTS.md
 ├── docs/architecture/ARCHITECTURE.md      ← 运行时架构与资源边界
 ├── docs/decisions/                         ← 不可频繁变化的单项架构决策
 │   ├── 0001-maintenance-control-plane.md
-│   ├── 0002-ai-screening-gateway-boundary.md
+│   ├── 0002-ai-screening-gateway-boundary.md ← 历史网关方案，现用设备直连
 │   ├── 0003-mv3-extension-account-sync.md  ← superseded：上一轮 MV3 方案
-│   └── 0004-x-official-block-declined.md   ← X 仅保留本地屏蔽
+│   ├── 0004-x-official-block-declined.md   ← X 仅保留本地屏蔽
+│   └── 0005-context-review.md             ← 语境、人工复核与研究边界
+├── scripts/context-lab/                   ← 单独研究，浏览器脚本不加载
+│   ├── README.md                          ← 方法、结果、命令、限制
+│   ├── PROTOCOL.md                        ← 018 至 024 的预设
+│   ├── REPRESENTATION.md                  ← 025 的预设、结果与复现
+│   └── BLIND.md                           ← 026 双问题分卷、回执和盲读限制
 ├── sync/                                   ← userscript 账户同步协议与 mock
 │   └── sync-core.js                        ← envelope/CAS/逻辑时钟/墓碑核心
 ├── sync-server/                             ← 独立账户同步服务（只存客户端密文）
@@ -47,6 +53,7 @@ AGENTS.md
 │   ├── docs/maintenance/plans/2026-11-18-current-history-archive.md ← CURRENT 早期日期条目逐字归档
 │   ├── docs/maintenance/plans/2026-12-25-current-history-archive.md ← 10 月 30 日存储和桥接原始证据
 │   ├── docs/maintenance/plans/2026-12-26-plan-closure.md ← v0.64.1 本地候选五项验收与限制
+│   ├── docs/maintenance/plans/2026-12-26-context-closure.md ← 语境复核、实验与盲读的九项结论
 │   └── docs/maintenance/LEGACY-HISTORY.md ← 重组前只读完整历史
 ├── README.md                              ← 安装用户行为摘要与当前限制
 │   ├── docs/usage/PLATFORMS.md            ← 分平台实现细节、限制与验证状态
@@ -54,24 +61,10 @@ AGENTS.md
 ├── CHANGELOG.md                           ← 当前版本短摘要与历史入口
 └── docs/changelog/
     ├── INDEX.md                           ← 版本条目路由
-    ├── v0.64.1.md                         ← 本地候选：存储保护、撤销与 AI 审核
-    ├── v0.64.0.md                         ← 当前公开版本：一键屏蔽与诊断
-    ├── v0.63.4.md                         ← 已发布历史：设置入口与首次使用提示
-    ├── v0.63.3.md                         ← 已发布历史：存储空态防护加固
-    ├── v0.63.2.md                         ← 已发布历史：degraded 存储只读降级（数据安全）与桥接就绪快照分块
-    ├── v0.63.0.md                         ← 已发布历史：自建界面深色模式
-    ├── v0.62.0.md                         ← 已发布历史：已屏蔽内容样本库与规则提炼
-    ├── v0.61.0.md                         ← 已发布历史：AI 已分析持久缓存、自动批量上限与只看评论
-    ├── v0.60.0.md                         ← 已发布历史：设置面板信息架构与操作一致性
-    ├── v0.59.0.md                         ← 已发布历史：关键词/正则规则管理升级
-    ├── v0.58.0.md                         ← 已发布历史：AI 默认仅手动分析与待审浮条
-    ├── v0.57.4.md                         ← 已发布历史：撤销接管右键的本地拉黑菜单
-    ├── v0.55.0.md                         ← 已发布历史：作品语境感知的 AI 屏蔽
-    ├── v0.54.0.md                         ← 已发布历史：独立 AI 评测与受控事实核查
-    ├── v0.53.1.md                         ← 历史版本：B站 AI 后台屏蔽生命周期与 UID 缓存
-    ├── v0.53.0.md                         ← 已发布：事实核查与屏蔽决策分离
-    ├── v0.52.0.md                         ← 已发布历史：多平台内容入口与提示词反馈
-    ├── v0.48.0.md                         ← 历史候选：AI 多平台采集与网关启动
+    ├── v0.65.0.md                         ← 讨论质量与语境复核、独立实验
+    ├── v0.64.1.md                         ← 存储保护、撤销与 AI 审核
+    ├── v0.64.0.md                         ← 已发布，一键屏蔽与诊断
+    ├── v0.63.4.md 及更早版本              ← 按 INDEX.md 路由，保留各版原始证据
     └── LEGACY-HISTORY.md                  ← 重组前只读完整变更日志
 
 ```

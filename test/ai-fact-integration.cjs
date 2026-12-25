@@ -71,6 +71,8 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
       const items = Array.isArray(input.items) ? input.items : [];
       const output = items.map((item) => hasSources ? ({
         id: item.id, decision: 'block', claimType: 'factual_claim', verificationStatus: 'contradicted',
+        matchedRuleIds: [input.ruleCatalog.find(rule => rule.text === '明确事实性错误需要核查').id],
+        contextSufficiency: item.context || input.contextCatalog?.defaults ? 'sufficient' : 'not_applicable',
         verificationMethod: 'external_source', ruleMatched: true, confidence: 0.9,
         reasonCodes: ['synthetic-fact'], reason: '人工合成规则与来源摘要共同满足', evidence: '人工合成矛盾摘要',
       }) : ({
@@ -135,6 +137,64 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
   }));
   if (shadow.status && shadow.status.mode === 'shadow' && shadow.status.checked >= 1 && !shadow.aiReview && shadow.state === 'ready') report.pass.push('FACT-4 Shadow 完成核查观测但不改变候选、不弹人工审核');
   else report.fail.push('FACT-4 Shadow 隔离异常：' + JSON.stringify(shadow));
+  // 人工合成。每条都故意让模型说“有矛盾”。第一条确有对应材料，其他条分别
+  // 缺来源、只有支持、返回互相冲突、序号重复或矛盾证据属于别的条目。
+  const checks=await page.evaluate(async () => {
+    OB.ai.closeReview();
+    OB.Store.setSetting('aiFactRetrievalMode','canary');
+    OB.ai.cancel('per-claim');
+    const original=OB.adapters.bilibili.collectAIRecords;
+    const record=original(document).find(x=>x.kind==='comment');
+    const cases=['甲','乙','丙','丁','戊','己','庚','辛'];
+    const observations=[];
+    let probe='', strict=true;
+    OB.adapters.bilibili.collectAIRecords=()=>cases.map(letter=>({...record,text:'合成活动'+letter+probe+'的票价是三元。'}));
+    const old=window.GM_xmlhttpRequest;
+    window.GM_xmlhttpRequest=opts=>{
+      const body=JSON.parse(opts.data);
+      const done=data=>queueMicrotask(()=>opts.onload({status:200,responseText:JSON.stringify(data)}));
+      if(body.claims){
+        const items=body.claims.flatMap(({id},i)=>{
+          const verdict=i===2?'supported':'contradicted';
+          const source={sourceId:'synthetic',sourceTier:'local',title:'合成公告',snippet:'活动'+cases[i]+'票价十元',verdict};
+          const row={id,status:verdict,method:'local_allowlist',sources:[source]};
+          if(i===1)return [];
+          if(i===3)row.sources.push({...source,verdict:'supported'});
+          if(i===4)return [row,row];
+          if(i===6)row.status='unknown';
+          return [row];
+        });
+        done({schemaVersion:strict?1:2,policyVersion:body.policyVersion,items});
+      }else{
+        const input=JSON.parse(body.messages[1].content);
+        const verify=Array.isArray(input.verificationSources);
+        if(verify)observations.push(input.items.map(r=>r.text));
+        const items=input.items.map(i=>verify?{
+          id:i.id,decision:'block',ruleMatched:true,matchedRuleIds:[input.ruleCatalog[0].id],
+          contextSufficiency:'not_applicable',claimType:i.text.includes('辛')?'policy_violation':'factual_claim',
+          verificationMethod:'external_source',verificationStatus:'contradicted',
+          evidence:i.text.includes('己')?'活动甲票价十元':'活动'+i.text[4]+'票价十元',
+          reason:'公告示例中价格与发言不同',
+        }:{id:i.id,decision:'uncertain',claimType:'factual_claim',verificationStatus:'not_checked'});
+        done({choices:[{message:{content:JSON.stringify({schemaVersion:1,items})}}]});
+      }
+      return {abort(){}};
+    };
+    const analyze=async ()=>{
+      const r=await OB.ai.analyzePage('核实价格');
+      const out=[r.ok,r.candidates.map(c=>c.record.text[4]).join(''),OB.ai.status().deferred];
+      OB.ai.closeReview();
+      return out;
+    };
+    try{
+      const a=await analyze();
+      strict=false;probe='下场';
+      return [a,await analyze(),observations.map(items=>items.map(s=>s[4]).join('')),Object.keys(OB.Store.persons()).length];
+    }finally{OB.adapters.bilibili.collectAIRecords=original;window.GM_xmlhttpRequest=old;}
+  });
+  if(JSON.stringify(checks)===JSON.stringify([[true,'甲',7],[true,'',8],['甲己辛'],0]))
+    report.pass.push('FACT-5 二次核查必须逐条对齐唯一来源与原摘录，混用、改判类型及无效协议不能送审');
+  else report.fail.push('FACT-5 同批其他来源不能影响本条 '+JSON.stringify(checks));
   await browser.close();
   console.log('PASS:', report.pass.join(' | ') || '无');
   console.log('FAIL:', report.fail.join(' | ') || '无');

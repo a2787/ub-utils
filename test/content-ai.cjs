@@ -94,8 +94,13 @@ async function installPage(browser, url, fixture) {
       const items = Array.isArray(input.items) ? input.items : [];
       const response = {
         choices: [{ message: { content: JSON.stringify({
+          schemaVersion: 1,
           items: items.filter((item) => String(item && item.text || '').includes('目标')).map((item) => ({
             id: item.id, decision: 'block', confidence: 0.95, reason: '人工合成目标规则',
+            claimType: 'policy_violation', ruleMatched: true,
+            verificationStatus: 'not_applicable', verificationMethod: 'none',
+            matchedRuleIds: [input.ruleCatalog.find(rule => rule.text === '命中目标').id],
+            contextSufficiency: item.context || input.contextCatalog?.defaults ? 'sufficient' : 'not_applicable',
           })),
         }) } }],
       };

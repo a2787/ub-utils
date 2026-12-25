@@ -74,8 +74,13 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
         contentType: 'application/json; charset=utf-8',
         body: JSON.stringify({
           choices: [{ message: { content: JSON.stringify({
+            schemaVersion: 1,
             items: (Array.isArray(input.items) ? input.items : []).filter((item) => String(item && item.text || '').includes('引战')).map((item) => ({
               id: item.id, decision: 'block', confidence: 0.91, reason: '命中人工合成回归规则',
+              claimType: 'policy_violation', ruleMatched: true,
+              verificationStatus: 'not_applicable', verificationMethod: 'none',
+              matchedRuleIds: [input.ruleCatalog.find(rule => rule.text === '不许引战').id],
+              contextSufficiency: item.context || input.contextCatalog?.defaults ? 'sufficient' : 'not_applicable',
             })),
           }) } }],
         }),

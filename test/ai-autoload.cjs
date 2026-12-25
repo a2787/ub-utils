@@ -65,8 +65,15 @@ const FIXTURE = `<!doctype html><html><head><meta charset="utf-8"><title>抖音 
         status: 200,
         contentType: 'application/json; charset=utf-8',
         body: JSON.stringify({ choices: [{ message: { content: JSON.stringify({
+          schemaVersion: 1,
           items: (Array.isArray(input.items) ? input.items : []).filter((item) => String(item && item.text || '').includes('引战'))
-            .map((item) => ({ id: item.id, decision: 'block', confidence: 0.9, reason: '命中自动加载回归规则' })),
+            .map((item) => ({
+              id: item.id, decision: 'block', confidence: 0.9, reason: '命中自动加载回归规则',
+              claimType: 'policy_violation', ruleMatched: true,
+              verificationStatus: 'not_applicable', verificationMethod: 'none',
+              matchedRuleIds: [input.ruleCatalog.find(rule => rule.text === '引战').id],
+              contextSufficiency: item.context || input.contextCatalog?.defaults ? 'sufficient' : 'not_applicable',
+            })),
         }) } }] }),
       });
       return;

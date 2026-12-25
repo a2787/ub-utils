@@ -102,11 +102,15 @@ function corsHeaders() {
         } catch (error) { input = {}; }
         const items = (Array.isArray(input.items) ? input.items : []).map((item) => ({
           id: item.id, decision: 'block', confidence: 0.9, reason: '命中直连测试规则',
+          claimType: 'policy_violation', ruleMatched: true,
+          verificationStatus: 'not_applicable', verificationMethod: 'none',
+          matchedRuleIds: [input.ruleCatalog.find(rule => rule.text === '直连测试规则').id],
+          contextSufficiency: item.context || input.contextCatalog?.defaults ? 'sufficient' : 'not_applicable',
         }));
         await route.fulfill({
           status: 200,
           headers: { ...corsHeaders(), 'content-type': 'application/json; charset=utf-8' },
-          body: JSON.stringify({ choices: [{ message: { content: JSON.stringify({ items }) } }] }),
+          body: JSON.stringify({ choices: [{ message: { content: JSON.stringify({ schemaVersion: 1, items }) } }] }),
         });
         return;
       }

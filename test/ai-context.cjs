@@ -55,7 +55,7 @@ const FIXTURE = `<!doctype html><html><head><meta charset="utf-8"></head><body>
   const mainText = document.createElement('span'); mainText.className = 'text'; mainText.textContent = '这个实验也太硬核了，笑死';
   mainShadow.append(mainLink, mainText);
   const reply = document.createElement('bili-comment-reply-renderer');
-  reply.__data = { rpid: '10002', root: '10001', mid: '880003', member: { mid: '880003', uname: '回复作者' } };
+  reply.__data = { rpid: '10002', root: '10001', parent: '10001', mid: '880003', member: { mid: '880003', uname: '回复作者' } };
   const replyShadow = reply.attachShadow({ mode: 'open' });
   const replyLink = document.createElement('a'); replyLink.className = 'user-name'; replyLink.href = 'https://space.bilibili.com/8003'; replyLink.textContent = '回复作者';
   const replyText = document.createElement('span'); replyText.className = 'text'; replyText.textContent = '你说的硬核是夸奖还是在讽刺？';
@@ -67,7 +67,8 @@ const FIXTURE = `<!doctype html><html><head><meta charset="utf-8"></head><body>
 function fail(message) { throw new Error(message); }
 function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
 
-(async () => {
+module.exports = {SHIM,FIXTURE,USERSCRIPT};
+if (require.main === module) (async () => {
   const report = { pass: [], fail: [], console: [], pageErrors: [] };
   const browser = await launchChromium({ headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu'] });
   const page = await browser.newPage();
@@ -213,6 +214,18 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
     report.pass.push('CTX-9 共享 contextCatalog 后请求级上下文额外字符占比不超过 25%');
   } else report.fail.push('CTX-9 上下文预算超限：' + JSON.stringify(aiCommit.budget));
 
+  // 上一项已经在当前作品屏蔽全部合成记录。防止重复送审，再经真实撤销入口恢复供后续用例。
+  const undone = await page.evaluate(async () => {
+    const before = window.__contextBodies.length;
+    const again = await window.OB.ai.analyzePage('已处理内容不得重复送审');
+    const after = window.__contextBodies.length;
+    const count = window.OB.ai.scopedBlocks.snapshot().length;
+    document.querySelector('#ob-toast button')?.click();
+    return [again.empty, before === after, count > 0, window.OB.ai.scopedBlocks.snapshot().length];
+  });
+  if (JSON.stringify(undone) === '[true,true,true,0]') report.pass.push('CTX-10 跳过本作品已处理项，实际撤销后恢复分析');
+  else report.fail.push('CTX-10 重送或撤销异常 ' + JSON.stringify(undone));
+
   const contextGuard = await page.evaluate(async () => {
     const result = await window.OB.ai.analyzePage('语境不足规则');
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -239,6 +252,11 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
   if (report.pageErrors.length) report.fail.push('CTX-6 页面异常：' + JSON.stringify(report.pageErrors));
   for (const item of report.pass) console.log('PASS', item);
   for (const item of report.fail) console.error('FAIL', item);
-  await browser.close();
+  try {
+    await require('./ai-discussion.cjs').suite(browser,module.exports);
+    await require('../scripts/context-lab/product.cjs').verifyProducts(browser);
+    await require('./context-replay.cjs').suite(browser);
+    await require('./context-blind.cjs').suite(browser);
+  } finally { await browser.close(); }
   if (report.fail.length) process.exitCode = 1;
 })().catch((error) => { console.error('AI CONTEXT ERROR:', error && error.stack || error); process.exitCode = 1; });
