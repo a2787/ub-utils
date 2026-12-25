@@ -1,16 +1,16 @@
-/* OB-STORE-002 / OB-UI-005 | structure regression
- * 人工合成 GM 和空白文档。只读本地 v0.64.1 和 v0.64.0 公开提交，不 fetch、不连接用户会话、不使用真实名单。
- * 运行 node test/userscript-upgrade.cjs，需本地已包含该 Git 对象。
+/* OB-STORE-002 / OB-UI-005 / OB-UI-006 | structure regression
+ * 人工合成 GM 和空白文档。只读本地 v0.65.0、v0.64.1 和 v0.64.0 公开提交，不 fetch、不连接用户会话、不使用真实名单。
+ * 运行 node test/userscript-upgrade.cjs，需本地已包含三份 Git 对象。
  */
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { previous, legacy, readRelease } = require('./upgrade-baselines.cjs');
+const { targetVersion, latest, previous, legacy, readRelease } = require('./upgrade-baselines.cjs');
 const { ROOT, launchChromium } = require('./runtime.cjs');
 
 const candidate = fs.readFileSync(path.join(ROOT, 'omniblock.user.js'), 'utf8');
-assert.equal(candidate.match(/@version\s+([\d.]+)/)[1], '0.65.0');
+assert.equal(candidate.match(/@version\s+([\d.]+)/)[1], targetVersion);
 const scenario = 'https://www.bilibili.com/video/upgrade-fixture';
 const main = 'omniblock:data:v1', backup = 'omniblock:backup:v1', history = 'omniblock:recent-actions:v1';
 const profile = 'omniblock:ai-prompt-profile:v1', feedback = 'omniblock:ai-feedback:v1';
@@ -64,12 +64,12 @@ async function mainTest() {
       !!__gm[p], !!__gm[f], !!OB.ai.prompt.getPersonalization(), !!document.getElementById('ob-gear'),
     ], [profile, feedback]), [true, true, true, true], '首次写入本页通知不能使启动中的提示词状态失效');
     await close(clean);
-    for (const base of [previous, legacy]) await upgrade(base);
+    for (const base of [latest, previous, legacy]) await upgrade(base);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 
   async function upgrade(base) {
-    const owned = base === previous;
+    const owned = base !== legacy;
     const old = await load(readRelease(base), {}, owned);
     const before = await old.evaluate(() => {
       const { Store, recentActions, ai } = window.OB;
@@ -140,7 +140,7 @@ async function mainTest() {
     }
     await close(reloaded);
     assert.deepEqual(errors, []);
-    console.log('structure regression: v' + base.version + ' -> v0.65.0 -> reload, 5 unchanged GM values, 5 snapshots after new undo, old undo', owned ? 'persisted' : 'refused');
+    console.log('structure regression: v' + base.version + ' -> v' + targetVersion + ' -> reload, 5 unchanged GM values, 5 snapshots after new undo, old undo', owned ? 'persisted' : 'refused');
   }
 }
 mainTest().catch(error => { console.error(error); process.exitCode = 1; });

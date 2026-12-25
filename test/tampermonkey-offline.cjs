@@ -1,10 +1,10 @@
 'use strict';
-// OB-AI-019 / OB-AI-020 | structure regression。所有页面及名单均为人工合成，仓库根目录无参升级 v0.64.1，--legacy 升级 v0.64.0，--clean 单独验证候选首装。
+// OB-AI-019 / OB-AI-020 | structure regression。所有页面及名单均为人工合成，仓库根目录无参升级 v0.65.0，--previous 升级 v0.64.1，--legacy 升级 v0.64.0，--clean 单独验证候选首装。
 // 只接受显式指定的可信 TM 解包程序。每轮新建临时配置，不接入已有浏览器，不清理现场。
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { createHash } = require('node:crypto');
-const { previous, legacy, readRelease } = require('./upgrade-baselines.cjs');
+const { targetVersion, latest, previous, legacy, readRelease } = require('./upgrade-baselines.cjs');
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const fixture = 'https://synthetic.offline.bilibili.com/omniblock-fixture';
 const version = '5.5.1';
@@ -56,15 +56,15 @@ function preparePackage() {
 
 async function run() {
   const [mode] = process.argv.slice(2);
-  assert(process.argv.length === 2 || (process.argv.length === 3 && ['--clean', '--legacy'].includes(mode)),
-    '仅支持 --clean、--legacy 或无参数');
+  assert(process.argv.length === 2 || (process.argv.length === 3 && ['--clean', '--previous', '--legacy'].includes(mode)),
+    '仅支持无参数或单独指定 --clean、--previous、--legacy 之一');
   const clean = mode === '--clean';
-  const base = clean ? null : mode === '--legacy' ? legacy : previous;
-  const inherited = base === previous ? 1 : 0;
+  const base = clean ? null : mode === '--legacy' ? legacy : mode === '--previous' ? previous : latest;
+  const inherited = !clean && base !== legacy ? 1 : 0;
   const { chromium } = require('playwright-core');
   const src = fs.readFileSync('omniblock.user.js', 'utf8'), ver = src.match(/@version\s+([\d.]+)/)[1];
   const html = fs.readFileSync('test/ui-settings.cjs', 'utf8').match(/const FIXTURE = `([\s\S]*?)`;/)[1].replace('<\\/script>', '</script>');
-  assert.equal(ver, '0.65.0');
+  assert.equal(ver, targetVersion);
   const old = base && readRelease(base);
   const { ext, tmp } = preparePackage();
   const ctx = await chromium.launchPersistentContext(path.join(tmp, 'browser'), {

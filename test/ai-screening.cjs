@@ -31,7 +31,8 @@ window.GM_getValue = (k, d) => (k in window.__gm ? window.__gm[k] : d);
 window.GM_setValue = (k, v) => { window.__gm[k] = v; if (k === 'omniblock:data:v1') window.__writes++; };
 window.GM_deleteValue = (k) => { delete window.__gm[k]; };
 window.GM_addStyle = (css) => { const add=()=>{ const s=document.createElement('style'); s.textContent=css; (document.head||document.documentElement).appendChild(s); }; if(document.head||document.documentElement) add(); else document.addEventListener('DOMContentLoaded', add); };
-window.GM_registerMenuCommand = () => {};
+window.__aiMenus = new Map();
+window.GM_registerMenuCommand = (name, callback) => { window.__aiMenus.set(name, callback); };
 window.GM_addValueChangeListener = () => {};
 window.GM_info = { script: { name: '本地内容过滤增强', version: '${LOCAL_VERSION}', namespace: 'https://github.com/a2787/ub-utils' } };
 window.__aiBodies = [];
@@ -189,8 +190,8 @@ async function checkReviewFeedback(page, withWork) {
   }
 }
 
-// 复用 AI-20/22 的人工合成弹幕和卡片。每例重载独立 GM，只有一条全局操作。
-async function checkGlobalUndo(page, mode) {
+// 复用 AI-20/22 的人工合成弹幕和卡片。每例重载独立 GM。
+async function prepareUndoReview(page, mixed = false) {
   await page.goto('https://www.bilibili.com/video/ai-screening-fixture');
   await page.waitForFunction(() => !!window.OB?.ai, null, { timeout: 5000 });
   await page.evaluate(async () => {
@@ -201,17 +202,43 @@ async function checkGlobalUndo(page, mode) {
   });
   await page.waitForFunction(() => window.OB.adapters.bilibili.collectAIRecords(document)
     .some(item => item.kind === 'danmaku' && item.text === 'AI弹幕拉踩内容'), null, { timeout: 5000 });
+  if (mixed) {
+    await page.evaluate(() => {
+      const title = document.createElement('h1');
+      title.className = 'video-title';
+      title.textContent = '人工合成作品标题';
+      document.body.prepend(title);
+    });
+    await page.locator('bili-comment-renderer').first().waitFor({ state: 'attached', timeout: 5000 });
+  }
   await page.evaluate(async () => { await window.OB.ai.analyzePage('不许拉踩'); });
   const rows = page.locator('#ob-ai-review .ob-ai-candidate');
   const dm = rows.filter({ hasText: 'AI弹幕拉踩内容' });
   await dm.waitFor({ timeout: 5000 });
-  await rows.evaluateAll(nodes => {
+  await rows.evaluateAll((nodes, includeComment) => {
     for (const row of nodes) {
       const box = row.querySelector('input[type="checkbox"]');
-      if (box && box.checked !== row.textContent.includes('AI弹幕拉踩内容')) box.click();
+      const selected = row.textContent.includes('AI弹幕拉踩内容')
+        || (includeComment && row.textContent.includes('这是一条引战内容'));
+      if (box && box.checked !== selected) box.click();
     }
-  });
+  }, mixed);
   await dm.locator('.ob-ai-candidate-scope').selectOption('global', { timeout: 3000 });
+  if (mixed) {
+    const comment = rows.filter({ hasText: '这是一条引战内容' });
+    await comment.locator('.ob-ai-candidate-scope').selectOption('current', { timeout: 3000 });
+    assert.equal(await rows.locator('input[type="checkbox"]:checked').count(), 2);
+  }
+}
+
+const releaseCard = page => page.evaluate(() => {
+  const respond = window.__releaseCard;
+  window.__releaseCard = null;
+  respond();
+});
+
+async function checkGlobalUndo(page, mode) {
+  await prepareUndoReview(page);
   const snapshot = () => page.evaluate(() => ({
     hash: window.OB.Index.isBlocked('bili:dmhash:0a6216d9'),
     uid: window.OB.Index.isBlocked('bili:uid:33'),
@@ -224,11 +251,7 @@ async function checkGlobalUndo(page, mode) {
   await page.locator('#ob-ai-review .ob-ai-confirm').click({ timeout: 3000 });
   await page.waitForFunction(() => typeof window.__releaseCard === 'function', null, { timeout: 5000 });
   const pending = await snapshot();
-  const release = () => page.evaluate(() => {
-    const respond = window.__releaseCard;
-    window.__releaseCard = null;
-    respond();
-  });
+  const release = () => releaseCard(page);
   if (mode === 'completed') {
     await release();
     await page.waitForFunction(() => window.OB.ai.status().background.total === 0
@@ -252,6 +275,113 @@ async function checkGlobalUndo(page, mode) {
     || !ready.hash || ready.uid !== (mode === 'completed') || !undone
     || !empty(immediate) || !empty(after) || replay) {
     throw new Error(JSON.stringify({ before, pending, ready, undone, immediate, after, replay }));
+  }
+}
+
+// OB-UI-006 人工合成。B 只限当前作品，H 全局。旧 hash 来自另一段弹幕。
+// 若审核期间 H 本身已被独立屏蔽，确认时的内容复核会拒绝整批，不绕过该保护。
+async function checkMixedUndo(page, mode) {
+  const completed = mode === 'completed';
+  const hash = 'bili:dmhash:0a6216d9', uid = 'bili:uid:33';
+  const oldHash = mode === 'stale' ? hash : 'bili:dmhash:c3209381';
+  const comment = page.locator('bili-comment-renderer').filter({ hasText: '这是一条引战内容' });
+  const rows = page.locator('#ob-recent-actions .ob-recent-item');
+  await prepareUndoReview(page, true);
+  await comment.waitFor({ state: 'visible', timeout: 3000 });
+  const owner = await page.evaluate(key => {
+    window.OB.Store.addIdentityGroups([{ keys: [key], label: '人工合成旧身份' }]);
+    return window.OB.Store.identityOwner(key);
+  }, oldHash);
+  assert.ok(owner);
+  await page.locator('#ob-ai-review .ob-ai-confirm').click({ timeout: 3000 });
+
+  const snapshot = () => page.evaluate(old => {
+    const { ai, Index, recentActions } = window.OB;
+    const persons = JSON.parse(window.__gm['omniblock:data:v1']).persons;
+    return {
+      keys: Object.values(persons).flatMap(p => p.identities).sort(),
+      oldOwner: window.OB.Store.identityOwner(old), persons: Object.keys(persons).length,
+      blocked: [...new Set([old, 'bili:dmhash:0a6216d9', 'bili:uid:33', 'bili:uid:123'])].filter(key => Index.isBlocked(key)).sort(),
+      scoped: ai.scopedBlocks.snapshot().length, jobs: ai.status().background.total,
+      history: JSON.parse(window.__gm['omniblock:recent-actions:v1'] || '[]'),
+      list: recentActions.list(),
+    };
+  }, oldHash);
+  const expected = { keys: [oldHash], oldOwner: owner, persons: 1,
+    blocked: [oldHash], scoped: 0, jobs: 0, history: [], list: [] };
+  if (mode === 'stale') {
+    assert.match(await page.locator('#ob-toast').innerText({ timeout: 3000 }), /原文或语境已变化/);
+    assert.deepEqual(await snapshot(), expected);
+    assert.equal(await comment.getAttribute('data-ob-blocked'), null);
+    assert.equal(await page.evaluate(() => window.OB.recentActions.undoLast().ok), false);
+    assert.deepEqual(await snapshot(), expected);
+    return;
+  }
+  await page.waitForFunction(() => typeof window.__releaseCard === 'function', null, { timeout: 5000 });
+  let actionId;
+  const views = [];
+  async function checkAction(linked) {
+    const state = await snapshot();
+    const added = linked ? [hash, uid] : [hash];
+    assert.deepEqual(state.keys, [oldHash, ...added].sort());
+    assert.deepEqual(state.blocked, state.keys);
+    assert.equal(state.persons, 2);
+    assert.equal(state.oldOwner, owner);
+    assert.equal(state.jobs, linked ? 0 : 1);
+    assert.equal(state.scoped, 1);
+    assert.equal(await comment.getAttribute('data-ob-blocked'), '1');
+    assert.equal(state.history.length, 1);
+    const [saved] = state.history;
+    assert.deepEqual(Object.keys(saved).sort(), ['addedKeys', 'at', 'id', 'label', 'owners', 'platform', 'type']);
+    assert.doesNotMatch(saved.label, /人工合成用户甲|这是一条引战内容|bili:uid:123|scope-\d+/);
+    assert.deepEqual(saved.addedKeys, added);
+    assert.deepEqual(saved.owners, await page.evaluate(keys => keys.map(key => window.OB.Store.identityOwner(key)), added));
+    assert.equal(saved.id, state.list[0]?.id);
+    assert.equal(state.list.length, 1, '同次审核只有一条可撤销操作');
+    const [entry] = state.list;
+    assert.equal(entry.type, 'ai');
+    assert.deepEqual(entry.addedKeys, added);
+    if (actionId) assert.equal(entry.id, actionId, 'UID 补充应沿用同一操作');
+    actionId = entry.id;
+    await page.evaluate(() => window.OB.openOptions());
+    assert.deepEqual(await rows.evaluateAll(items => items.map(item => item.dataset.recentId)), [actionId]);
+    assert.equal(await rows.locator('.ob-recent-undo').count(), 1);
+    views.push({ scopedCount: entry.scopedCount, text: await rows.innerText() });
+  }
+  await checkAction(false);
+  const persistedText = await page.evaluate(() => ({
+    samples: window.OB.ruleSamples.list('bili').map(item => item.text),
+    confirmed: window.OB.ai.prompt.getFeedback(500).filter(item => item.label === 'positive').map(item => item.text),
+    localFeedback: window.OB.ai.prompt.getFeedback(500).some(item => item.text === '这是一条引战内容'),
+  }));
+  assert.deepEqual(persistedText, { samples: ['AI弹幕拉踩内容'], confirmed: ['AI弹幕拉踩内容'], localFeedback: false });
+  await page.locator('#ob-panel .ob-close').first().click({ timeout: 3000 });
+  if (completed) {
+    await releaseCard(page);
+    await page.waitForFunction(() => window.OB.ai.status().background.total === 0
+      && window.OB.Index.isBlocked('bili:uid:33'), null, { timeout: 5000 });
+    await checkAction(true);
+    await rows.locator('.ob-recent-undo').click({ timeout: 3000 });
+  } else {
+    await page.evaluate(() => window.__aiMenus.get('撤销上一次本地屏蔽')());
+  }
+  assert.deepEqual(await snapshot(), expected, '撤销应立即清除本次新增和任务');
+  if (!completed) {
+    await releaseCard(page);
+    await sleep(350);
+    await page.evaluate(() => window.OB.openOptions());
+  }
+  await page.locator('#ob-recent-actions .ob-recent-empty').waitFor({ state: 'attached', timeout: 3000 });
+  assert.equal(await rows.count(), 0);
+  assert.equal(await page.locator('#ob-ai-background-status .ob-ai-background-undo').count(), 0);
+  await page.locator('bili-comment-renderer[data-ob-blocked]').filter({ hasText: '这是一条引战内容' })
+    .waitFor({ state: 'detached', timeout: 3000 });
+  await comment.waitFor({ state: 'visible', timeout: 3000 });
+  assert.equal(await comment.getAttribute('data-ob-blocked'), null);
+  assert.deepEqual(await snapshot(), expected, '迟到结果和页面重扫不得恢复已撤销的身份或历史');
+  for (const view of views) {
+    assert.equal(view.scopedCount, 1, '混合操作应同时显示本页 1 项');
+    assert.match(view.text, /当前作品|本页/);
   }
 }
 
@@ -864,6 +994,16 @@ async function checkGlobalUndo(page, mode) {
       report.pass.push('OB-UI-005 AI 全局弹幕' + label + '，名单、任务及可执行历史均清空');
     } catch (error) {
       report.fail.push('OB-UI-005 AI 全局弹幕' + label + '：' + error.message);
+    }
+  }
+  for (const [mode, detail] of [['pending', '补充前菜单撤销及迟到回调'], ['completed', '补充后最近操作撤销'],
+    ['stale', '期间同一 hash 已屏蔽，拒绝过期确认并保留原身份']]) {
+    const label = 'OB-UI-006 混合审核' + detail;
+    try {
+      await checkMixedUndo(page, mode);
+      report.pass.push(label);
+    } catch (error) {
+      report.fail.push(label + '：' + error.message);
     }
   }
   await browser.close();

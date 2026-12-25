@@ -461,6 +461,28 @@ async function suite(browser, {SHIM,FIXTURE,USERSCRIPT}) {
     });
     assert.deepEqual(x,[1,'',true,0,0,1,0]);
   });
+  await check('审核确认写入失败时保留本页撤销，不能提示已经保存', async page => {
+    const result = await page.evaluate(async () => {
+      await run();
+      const panel = document.querySelector('#ob-ai-review');
+      const input = panel.querySelector('[data-ai-id]');
+      if (!input.checked) input.click();
+      panel.querySelector('.ob-ai-candidate-scope').value = 'global';
+      const write = window.GM_setValue;
+      window.GM_setValue = (key, value) => {
+        if (key === 'omniblock:data:v1') throw new Error('synthetic write failure');
+        write(key, value);
+      };
+      panel.querySelector('.ob-ai-confirm').click();
+      const toast = document.querySelector('#ob-toast');
+      const before = [people(), OB.Store.allIdentities().size, OB.Store.hasUnconfirmedWrites(),
+        !!toast.querySelector('button'), /未确认落盘/.test(toast.textContent)];
+      window.GM_setValue = write;
+      toast.querySelector('button').click();
+      return [before, people(), OB.Store.allIdentities().size, OB.recentActions.list().length];
+    });
+    assert.deepEqual(result, [[0,1,true,true,true],0,0,0]);
+  });
   await check('在审核框拒绝、保存理由和撤销均跟随同一条父文修订', async page => {
     const x = await page.evaluate(async () => {
       const parent = second.shadowRoot.querySelector('span'), old = parent.textContent;

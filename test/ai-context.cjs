@@ -254,6 +254,7 @@ if (require.main === module) (async () => {
   for (const item of report.fail) console.error('FAIL', item);
   try {
     await require('./ai-discussion.cjs').suite(browser,module.exports);
+    await require('./ai-scoped-undo.cjs').suite(browser, module.exports);
     await require('../scripts/context-lab/product.cjs').verifyProducts(browser);
     await require('./context-replay.cjs').suite(browser);
     await require('./context-blind.cjs').suite(browser);

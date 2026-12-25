@@ -4,10 +4,26 @@
 
 ## 当前版本
 
-- 桌面 Tampermonkey 用户脚本工作区候选为 `0.65.0`，构建 `0.65.0-discussion`。本段记录公开交付前的验收基线。当前公开 [v0.64.1](https://github.com/a2787/ub-utils/releases/tag/v0.64.1)。
-- 最近验证的源码快照：`436df7a8602c1d1f53f14f86b42c80786a0b304f`（已提交版本 v0.64.1）
-- 当前候选源码 SHA-256：`4face652004046abf0155653da54e55f294130f55723c869a0949aba121efd5c`（UTF-8，CRLF 转 LF，保留末尾换行）
-- [本版行为与回退](../changelog/v0.65.0.md) · [计划](PLAN.md) · [决策](../decisions/0005-context-review.md) · [语境实验](../../scripts/context-lab/README.md)
+- 桌面 Tampermonkey 用户脚本工作区候选为 `0.65.1`，构建 `0.65.1-scoped-undo`。本段记录公开交付前的验收基线。当前公开 [v0.65.0](https://github.com/a2787/ub-utils/releases/tag/v0.65.0)。
+- 最近验证的源码快照：`98424e2c326bd3eba6726e1b75087281907495bd`（已提交版本 v0.65.0）
+- 当前候选源码 SHA-256：`c5267fd27e81f6f3b51afdcc0a75be25cf7cb260f9eac28ef99c17dbdfb14b1e`（UTF-8，CRLF 转 LF，保留末尾换行）
+- [本版行为与回退](../changelog/v0.65.1.md) · [计划](PLAN.md) · [决策](../decisions/0005-context-review.md) · [语境实验](../../scripts/context-lab/README.md)
+
+## 2026-12-26 v0.65.1 原页撤销和临时反馈
+
+- `structure regression`　`node test/maintenance-check.cjs --local-only` 共 55 步通过，含 37 组本地回归。`node test/ai-context.cjs` 下的 36 组讨论复核、两种 4B 旧双消息回放与两份 HTML 回放符合原有预期。LF、CRLF 文档门禁均通过。
+
+- `structure regression`　OB-UI-006。旧版先全局屏蔽甲，再本作品隐藏乙，菜单错误移除甲，分段仍显示 4/5。新测试 `node test/ai-scoped-undo.cjs` 用人工合成的五条弹幕，含同人同句不同进度和同时同句不同人。菜单、面板、逐项和浮条撤销后均按字节恢复 5/5，甲及全局历史不变。另验分 P 变化、过期按钮、无额外 UID 任务。只验重新取段。
+- `structure regression`　临时确认的正文此前同时进入正反馈和规则样本两个 GM 键。现在本页确认不再写入，`test/ai-screening.cjs` 混合审核保留全局项的样本和正反馈，补充前菜单撤销、迟到回调、补充后逐项撤销及旧 hash 拒绝场景通过。旧数据与主动反馈不变。全局名单写入失败时显示未确认落盘并能撤销。
+- `structure regression`　`node test/recent-actions.cjs` 29 组，覆盖同毫秒、主名单和历史乱序、短暂读取失败、过期面板、跨页移除后重加和超过 20 条的混合撤销。OB-MAINT-008 收束页面信号、脱敏、控制坞和审核重复分支，内存对照 v0.65.0 的 24 条信号观测、9 组脱敏和 48 种进入离开组合一致。行数 23,484/23,500，CSS 117,146/120,000，空 catch 110/110，未抬高上限。
+- `structure regression`　`test/userscript-upgrade.cjs` 从 v0.65.0、v0.64.1、v0.64.0 升级并重载，5 个 GM 值不变。前两版保留带归属的撤销，最旧版拒绝无归属记录。隔离 Tampermonkey 5.5.1 以合成数据跑 `tampermonkey-offline.cjs` 首装和三路升级，跨页撤销、快照与重试通过，只有 0.64.0 自身首次启动复现一次旧异常。Edge 独立目录 `degraded-storage.cjs` 通过 15 项。隔离重组与工作区原稿 1,267,666 字节一致。
+- `blocked`　Mimosa 深度扫描 `scan-2026-12-25T23-03-52.389Z-128340bb07e8` 的三份产物与 seal `308820b36752dddf85d8d7a8e4f4f3f8b7526f0dfdf24c83aeda5e6e555ae680` 一致。18 个选中文件读取和解析无失败。提示 15 高、27 中，与 v0.65.0 同类同数。威胁建模与发现为部分覆盖，动态调用及跨文件可达性不完整，结论仍为 `inconclusive`。
+- `blocked`　逐站、日常浏览器、登录态、用户自选模型、平板与线上同步均未验证。保留 [OB-VERIFY-001](PLAN.md)。
+
+## 2026-12-26 v0.65.0 正式交付与弹幕补验
+
+- `structure regression`　OB-REL-004。master 和标签 v0.65.0 交付时均指向 `98424e2`。两个 raw 的 LF SHA-256 为 `4face652004046abf0155653da54e55f294130f55723c869a0949aba121efd5c`。[Release](https://github.com/a2787/ub-utils/releases/tag/v0.65.0) 及两份 HTML 附件已回读，盲读 72,650 字节，回放 175,448 字节，下载摘要与发布说明一致。[Ubuntu CI](https://github.com/a2787/ub-utils/actions/runs/51857129723) 成功。
+- `structure regression`　另用合成分段和原脚本构造实际请求，将一组四格弹幕分别交给本机 Qwen3.5 2B 和 4B，每个模型四次均未送审，含应复核的漏审。4B 曾把玩笑误作针对真人的回复，未通过证据检查，首条另遇一次超时重试。只作排错记录，不计入独立测评，不外推线上表现。下一轮优先区分直接回复和邻近线索。
 
 ## 2026-12-26 v0.65.0 语境复核和独立实验
 
@@ -24,61 +40,7 @@
 
 ## 2026-12-26 v0.64.1 正式交付
 
-- `structure regression`　`436df7a` 已推送 master，标签指向同一提交，[Release](https://github.com/a2787/ub-utils/releases/tag/v0.64.1) 已公开。发布时 tag、master 的 raw 均为 `0.64.1-storage-undo`，LF SHA-256 为 `d836ba073313ec01f614f90c7d0e0dc1f5b51f58553cc54556b140cd37c126d9`。[Ubuntu CI](https://github.com/a2787/ub-utils/actions/runs/51817522234) 成功，解决换行误报。未改用户日常安装。下方为交付前原始记录。
-
-## 2026-12-26 v0.64.1 交付前复核
-
-- 本轮已获既定路线的交付授权。仅做桌面交付。OB-VERIFY-001 继续暂缓，不调用平台服务，不在日常配置安装。
-- `structure regression` 独立 Chromium、Tampermonkey 5.5.1、网络隔离及合成评论。运行
-  `node test/tampermonkey-offline.cjs --clean` 和无参数场景。旧版空配置复现一次本页通知导致的
-  `personalization` 初始化异常，重载后建立合成名单。候选首装无异常，升级保留原身份，旧历史不能误删。
-  A 页新增、B 页撤销、A 页恢复上一快照成功。另以一次写入异常注入，B 页核实原值仍在，重试后刷新核对 3 条。
-  `node test/userscript-upgrade.cjs` 补充同步本页通知回归，五键回放仍通过。真实存储配额与生产页面未测。
-- `structure regression` OB-MAINT-007 用 `node test/userscript-assembly.cjs --isolated` 在独立目录拆出 AIContext
-  再原位拼合，原始 1,238,792 字节及 LF、头部、闭包顺序一致，9 个负例均被拦截。重组物运行 run 22、state 58、
-  ai-lifecycle、ai-context、code-health 均通过。Store 首次读入和跨页订阅、RecentActions 的持久化与页内撤销回调、
-  AI.start 的路由/设置监听和取消仍归各闭包，纯语境转换无需 DOM。实验未证明双份源码可降低维护成本，保留单文件。
-- `blocked` 通过已安装的本地 Mimosa MCP 复核，旧会话入口缺失已解决。封存扫描
-  `scan-2026-12-25T16-43-41.001Z-0c6a87403893`，三份归档摘要及 seal
-  `3d5d4e8d7adec1c2bc867ded990436644df84231039c1d73d5afa7fb61c2cbb5` 已核对。依赖 1 个，离线库无命中。
-  38 条静态提示（14 高、24 中）均落在脚本。复核固定或显式配置的请求目标、内存数组排序、静态模板与
-  textContent、测试替身、参数化查询，属于已分诊类别。动态调用图覆盖不全，扫描结论仍为 `inconclusive`。
-  未调整策略、Git 钩子或 CI。未把扫描结果视为无风险证明。
-
-## 2026-12-26 v0.64.1 最终回归与升级兼容
-
-- `structure regression` 菜单、浮条和设置面板撤销最后一个人时，模拟主键写入失败，三处均提示未确认落盘。
-  原存储不变时可在「备份与同步」重试保存。原操作内容改变或其他标签页已写入时，拒绝重试写空。
-  `node test/state.cjs` 58 项和 `node test/ui-settings.cjs --undo-only` 17 项通过。
-- `structure regression` `node test/userscript-upgrade.cjs` 从本地公开提交读取 v0.64.0，在隔离浏览器生成合成数据。
-  候选首次加载后名单及设置、快照、提示词、反馈、撤销历史五个 GM 值逐字节一致。旧历史无删除权。
-  新版添加后重载，只撤回新身份，仍有 5 份快照。未使用真实用户环境。
-- `structure regression` 最终候选执行 `node test/maintenance-check.cjs --local-only`，55 步通过，内含 37 组本地回归
-  （34 组共用基线及 3 组补充检查）。其中状态 58 项、设置界面 29 项（含上述撤销专项）、快捷屏蔽 44 项、
-  适配器 28 项、性能 8 项。另在独立副本运行 `node test/degraded-storage.cjs`，扩展桥与存储降级 15 项通过。
-- `structure regression` 脚本 23,077/23,500 行、CSS 116,407/120,000 字符、空 catch 113/114。
-  脚本安装头只变更版本号。见[五项计划收尾](plans/2026-12-26-plan-closure.md)，维护成本评估独立列入 OB-MAINT-007。
-- `blocked` 逐站验证按用户要求暂缓，未在实际安装环境验证候选，也未取得本轮公开发布授权或新版本远端 CI 结果。
-  下次按 [OB-REL-003](PLAN.md#活动项) 用隔离环境的合成名单核对跨页通知、旧记录和最后一人撤销，再核对交付链。
-  逐站补验、真实模型和双设备合并各自保留原有限制。
-- `blocked` 当前会话未提供 Mimosa 的 `security_scan_start`，本轮未做提交前封存扫描，未修改钩子。提交前从[维护流程 §5](../MAINTENANCE_WORKFLOW.md#5-验证矩阵)恢复该项。
-
-## 2026-12-25 v0.64.1 桌面维护接手与本地修复
-
-**接手核对**
-
-- 对照历史需求、提交、Release 和实际更新地址。远端 master、当前 HEAD 同为 `a775fcf140198a7f69c9bcc6ea3c02769033f413`，包含发布后的文档回写。公开 tag 与 master 的 raw 脚本、Git 源码逐字一致，LF 摘要 `45751d9a0e30777af6a0db484eefab7792c01035a0b1d83e7f460aaf602063b8`。日常 Chrome 版本的最近现场记录仍是 11 月 23 日。
-- GitHub Actions 最近四次运行 `45134269188`、`45115154236`、`45115019322`、`45114309265` 均在源码摘要核对失败，后续矩阵未执行。文档原记 Windows CRLF 值，CI 检出为 LF。保留历史数值，只改候选校验口径。见[对应运行](https://github.com/a2787/ub-utils/actions/runs/45134269188)。未更改 CI 配置。后续推送后再核对实际远端结果。
-- 保持原生右键、六平台本地过滤、默认手动 AI 和用户确认边界。未新增平台或选择器，不做平台写入，不使用个人名单。MV3 只作历史夹具。平板与真实双设备互测维持封存，旧 HTTPS 健康记录不能证明当前服务可用。
-
-**修复证据**
-
-- `structure regression` 旧版合成读取异常后保存设置，名单由 1 变 0。待写冲突后重试，名单由 2 变 1。当前候选按主键、快照、提示词、反馈和同步基线分别检查。缺失与首次安装分开，确认后才从非空备份重建。拒绝空同步不污染下一次保存。
-- `structure regression` 旧版浮条撤销 B 后菜单仍先取 B，旧批量还可误删重加身份。当前三入口共用操作和归属，覆盖两键乱序、无归属历史、损坏历史、关联备注、AI 补充前后撤销。跨页写前复读不能替代原子事务，原页临时回调无法跨重载恢复。
-- `structure regression` 旧版同页 260 条再增 1 条会发送第 4 批 21 条。候选自动发送 80+80+80，剩余 21 条可手动处理，换页重置。未核查事实延后，更换配置或路由后丢弃迟到响应。客户端限制不证明真实模型判断准确率。
-- `structure regression` 旧版发布工具首次未命中时会引用未定义的 `promisify`。模拟命令覆盖冲突参数、重试、超时、错误响应、既有 tag 和 master 前进。已发布但 raw 未核清时退出 3，不重复创建 Release。
-- `structure regression` 聚焦检查通过。状态 56 项、产品 10 项、撤销存储 15 项、设置撤销专项 14 项、快捷屏蔽 44 项、AI 审核 28 项、AI 生命周期 10 组。另在临时工作副本用独立 Edge 测试配置执行 `node test/degraded-storage.cjs`，15 项通过，未覆盖常用开发扩展。
-- `blocked` 用户已暂缓逐站验证。未访问真实站点或登录态，也未复查日常安装、真实 AI、线上同步、平板端或更新后的远端 CI。访问限制的具体原因未测。保留原有缺口至 [OB-VERIFY-001](PLAN.md#活动项)。
+- `structure regression`　`436df7a` 已推送 master，标签指向同一提交，[Release](https://github.com/a2787/ub-utils/releases/tag/v0.64.1) 已公开。发布时 tag、master 的 raw 均为 `0.64.1-storage-undo`，LF SHA-256 为 `d836ba073313ec01f614f90c7d0e0dc1f5b51f58553cc54556b140cd37c126d9`。[Ubuntu CI](https://github.com/a2787/ub-utils/actions/runs/51817522234) 成功，解决换行误报。未改用户日常安装。详见[交付前原始记录](plans/2026-12-26-v0641-validation.md)。
 
 ## 2026-11-23 v0.64.0 Personal 2.0 一键屏蔽与诊断收口（已公开发布）
 

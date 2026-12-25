@@ -73,7 +73,7 @@ README 段落、源码和测试。执行 `git status --short`，把已有脏改�
 [PROTOCOL](../scripts/context-lab/PROTOCOL.md) 8 KiB，[REPRESENTATION](../scripts/context-lab/REPRESENTATION.md) 12 KiB，[BLIND](../scripts/context-lab/BLIND.md) 8 KiB。模型实测仍受合成数据的证据边界约束。
 候选 SHA-256 按 userscript 的 UTF-8 内容计算，仅将 CRLF 转成 LF。单独的 CR、尾空格和文件末尾换行都保留。
 这是跨平台源码比较规则。真实浏览器、下载或工作区的原始文件哈希须注明来源和行尾，历史原值不改。
-活动计划 24 KiB、架构正文 24 KiB、单个 ADR 12 KiB。收尾示例见[语境复核归档](maintenance/plans/2026-12-26-context-closure.md)，保留未达标结论和原验收范围。
+活动计划 24 KiB、架构正文 24 KiB、单个 ADR 12 KiB。收尾示例见[语境复核归档](maintenance/plans/2026-12-26-context-closure.md)，保留未达标结论和原验收范围。按日期收纳交付前证据见 [v0.64.1 验证归档](maintenance/plans/2026-12-26-v0641-validation.md)。
 
 达到预算的处理顺序：
 
@@ -109,6 +109,7 @@ git diff --check
 | 代码健康（空 catch / 文件体积 / CSS 体积） | `node test/code-health.cjs` |
 | 通用 UI、存储、设置、Shadow DOM 遍历 | `node test/run.cjs` |
 | 名单、备份、跨页与撤销 | `node test/state.cjs`、`node test/recent-actions.cjs`、`node test/ui-settings.cjs`、`node test/userscript-product.cjs`。扩展桥及空态保护另跑 `node test/degraded-storage.cjs`（生成开发扩展，使用独立目录） |
+| AI 确认与本页撤销 | `node test/ai-context.cjs` 包含 `test/ai-scoped-undo.cjs` 的分段、各入口和跨分 P 回放，混合确认、UID 补充前后与迟到结果另见 `node test/ai-screening.cjs`。核对临时记录既不改变全局历史，也不会自动写入正反馈和样本 |
 | AI 判断、生命周期及同步 | `node test/maintenance-check.cjs --local-only`，其中 `ai-auto-gate` 包含 `ai-lifecycle`。真实模型、设备或服务另行验收 |
 | 中文语境实验 | `node scripts/context-lab/check.cjs`，无模型与网络依赖。变更模型、题库或方法先在对应预设锁定，再按实验 README 另存新记录。不能调好留出题再声称独立验收 |
 | 语境回放、实验提示、盲读及本机分类 | `node test/ai-context.cjs` 含两种本机产品录制和两份页面。改动分类训练时加 `python -B -X utf8 scripts/context-lab/fit-test.py`。发布附件前用 `node test/context-replay.cjs <回放文件>`、`node test/context-blind.cjs <盲读文件>` 核实字节、控件、无网络和导出。只用合成回执，不公开私有试句、真人回执和权重 |
@@ -148,11 +149,11 @@ git diff --check
   按 `scripts/local-regressions.cjs` 运行 CI 的 34 组，追加撤销、维护和发布三组回归、内容发现夹具及探针分类自检。
   `run` 与 `quickblock` 使用 `--no-artifacts`。不发现线上目标，不启动专用会话，不同步开发扩展。
   无参数模式会额外访问 B站、抖音和微博。未知或冲突模式直接退出。
-- 涉及跨版本数据兼容时，另跑 `node test/userscript-upgrade.cjs`。它读取本地 v0.64.1、v0.64.0 公开提交，
+- 涉及跨版本数据兼容时，另跑 `node test/userscript-upgrade.cjs`。它读取本地 v0.65.0、v0.64.1、v0.64.0 公开提交，
   用合成数据核对升级、五个 GM 键和重载后撤销，不访问用户配置。浅克隆若缺相应提交，应明确记录此项缺口。
 - 独立安装验收使用 `node test/tampermonkey-offline.cjs`。显式指定已解包的 Tampermonkey 程序目录和已安装的
   Playwright Chromium。用环境变量 `OMNIBLOCK_TM_EXTENSION` 指向 5.5.1 程序文件夹。先加 `--clean` 测首装，
-  无参数测 v0.64.1 升级，`--legacy` 测 v0.64.0 升级。
+  无参数测 v0.65.0 升级，`--previous` 测 v0.64.1 升级，`--legacy` 测 v0.64.0 升级。
   只在独立临时配置加载，网络隔离、人工合成页面，不能当作生产网站或日常安装证据。
 - 单文件组织试验用 `node test/userscript-assembly.cjs --isolated`，核对独立目录重组的字节、元数据和声明顺序。
 - 仓库中遗留的 `extension/`、`test/dev-extension.cjs` 和 `dedicated-browser-probe` 只是上一轮 MV3 方向的

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          本地内容过滤增强
 // @namespace     https://github.com/a2787/ub-utils
-// @version       0.65.0
+// @version       0.65.1
 // @description   一个浏览器本地内容过滤用户脚本，可按用户隐藏其内容，并可通过用户配置的 API 直接进行 AI 建议筛选和受控事实核查。
 // @match         *://*.bilibili.com/*
 // @match         *://*.weibo.com/*
@@ -62,7 +62,7 @@
   // 从而各自创建 observer、定时器和 UI。starting 与 active 共用同一把锁，
   // 只有第一份实例允许继续等待初始化。
   const RUNTIME_GUARD_KEY = '__OB_RUNTIME_GUARD__';
-  const RUNTIME_BUILD = '0.65.0-discussion';
+  const RUNTIME_BUILD = '0.65.1-scoped-undo';
   const RUNTIME_VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version)
     ? String(GM_info.script.version) : 'unknown';
   const activeRuntime = window[RUNTIME_GUARD_KEY];
@@ -306,7 +306,7 @@
   // 共享 DOM 活动信号：主扫描器已经承担 MutationObserver 的监听和 Shadow DOM
   // 发现工作，其他模块只订阅批次通知，不再各自建立观察器。订阅者必须在回调里
   // 只做标记/排队，具体扫描交给自己的 rAF 或低频循环。
-  const PageMutationSignals = (() => {
+  function createPageSignals(normalize = value => value) {
     const listeners = new Set();
     const subscribe = (listener) => {
       if (typeof listener !== 'function') return () => {};
@@ -314,50 +314,23 @@
       const unregisterRuntime = RuntimeResources.add(() => listeners.delete(listener));
       return () => { listeners.delete(listener); unregisterRuntime(); };
     };
-    const notify = (records, adapterId) => {
+    const notify = (first, second) => {
       for (const listener of Array.from(listeners)) {
-        try { listener(records, adapterId); } catch (e) {}
+        try { listener(first, normalize(second)); } catch (error) { recordErrorSafe('page.signal', error); }
       }
     };
     return { subscribe, notify };
-  })();
+  }
+  const PageMutationSignals = createPageSignals();
 
   // 共享非 DOM 内容活动信号：部分平台内容（例如 B站 seg.so 弹幕数据段）在
   // fetch/XHR 响应中解析后才进入插件内存，不会产生可供 MutationObserver 广播的
   // DOM 记录。只传递平台和内容类型，不把正文或身份带入跨模块信号。
-  const PageContentSignals = (() => {
-    const listeners = new Set();
-    const subscribe = (listener) => {
-      if (typeof listener !== 'function') return () => {};
-      listeners.add(listener);
-      const unregisterRuntime = RuntimeResources.add(() => listeners.delete(listener));
-      return () => { listeners.delete(listener); unregisterRuntime(); };
-    };
-    const notify = (adapterId, context) => {
-      for (const listener of Array.from(listeners)) {
-        try { listener(adapterId, context || null); } catch (e) {}
-      }
-    };
-    return { subscribe, notify };
-  })();
+  const PageContentSignals = createPageSignals(context => context || null);
 
   // SPA 路由只由主扫描器轮询一次，其他模块订阅这个共享信号；禁止每个入口再
   // 建立自己的 location.href 定时器。
-  const PageRouteSignals = (() => {
-    const listeners = new Set();
-    const subscribe = (listener) => {
-      if (typeof listener !== 'function') return () => {};
-      listeners.add(listener);
-      const unregisterRuntime = RuntimeResources.add(() => listeners.delete(listener));
-      return () => { listeners.delete(listener); unregisterRuntime(); };
-    };
-    const notify = (nextUrl, previousUrl) => {
-      for (const listener of Array.from(listeners)) {
-        try { listener(nextUrl, previousUrl); } catch (e) {}
-      }
-    };
-    return { subscribe, notify };
-  })();
+  const PageRouteSignals = createPageSignals();
 
   // 页面会话代号只用于丢弃跨 SPA 路由的旧异步结果；它不参与身份键，也不写入
   // 名单。评论/楼中楼读取等长任务在回调返回前必须核对这个代号。
@@ -506,7 +479,6 @@
   const AI_ANALYZED_SAVE_DELAY_MS = 2000;
   const AI_DIRECT_KEY_MAX_LENGTH = 512;
   const AI_FACT_RETRIEVAL_DEFAULT_URL = 'http://127.0.0.1:4001/v1/fact-check';
-  const AI_TRANSPORT_MODES = new Set(['direct']);
   const AI_FACT_RETRIEVAL_MODES = new Set(['off', 'shadow', 'canary']);
   const AI_FACT_RETRIEVAL_POLICY_VERSION = 'fact-local-allowlist-v1';
   const AI_FACT_QUERY_MAX_LENGTH = 320;
@@ -937,18 +909,6 @@
       url.hash = '';
       return url.href;
     } catch (e) { return ''; }
-  }
-
-  function sanitizeAIFactQuery(value) {
-    return aiRuleText(value, AI_FACT_QUERY_MAX_LENGTH)
-      .replace(/(?:https?:\/\/|www\.)\S+/gi, ' ')
-      .replace(/(?:cookie|set-cookie|authorization|bearer|api[\s_-]?key|token)\s*[:=]?\s*\S+/gi, ' ')
-      .replace(/(?:bili|douyin|weibo|zhihu|tieba|x):[a-z0-9_-]+:[^\s,，。；;]+/gi, ' ')
-      .replace(/\b(?:BV[0-9A-Za-z]{8,}|\d{5,})\b/g, '<已脱敏>')
-      .replace(/@[\w.-]{2,64}/g, '<已脱敏>')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, AI_FACT_QUERY_MAX_LENGTH);
   }
 
   function sanitizeAIFactMetadata(value, maxLength) {
@@ -2280,11 +2240,11 @@
       return typeof raw === 'string' ? raw : JSON.stringify(raw);
     }
 
-    function normalizeEntry(item, creating = false) {
+    function normalizeEntry(item, creating = false, local = false) {
       if (!item || typeof item !== 'object') return null;
       const addedKeys = Array.isArray(item.addedKeys) ? normalizeIdentityKeys(item.addedKeys) : [];
       const type = Object.prototype.hasOwnProperty.call(TYPE_LABELS, item.type) ? item.type : '';
-      if (!type || !addedKeys.length || !/^a_[A-Za-z0-9_-]+$/.test(String(item.id || ''))) return null;
+      if (!type || (!addedKeys.length && !local) || !/^a_[A-Za-z0-9_-]+$/.test(String(item.id || ''))) return null;
       if (!creating && (addedKeys.length !== item.addedKeys.length || addedKeys.some((key, i) => key !== item.addedKeys[i])
         || (item.owners !== undefined && (!Array.isArray(item.owners) || addedKeys.length !== item.owners.length
           || item.owners.some(owner => typeof owner !== 'string'))))) return null;
@@ -2304,7 +2264,7 @@
       return 'a_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     }
 
-    function load(prune = false) {
+    function load(prune = false, order) {
       let original, saved;
       try {
         original = historyText();
@@ -2319,6 +2279,10 @@
         saved = null;
       }
       const state = Store.historyState();
+      if (order) {
+        order.ready = state !== 'unknown';
+        order.before = saved && new Set([...saved.map(e => e.id), ...edits.keys()]);
+      }
       if (state === 'unknown') return [];
       const merged = (saved || entries).filter(item => edits.get(item.id) !== null);
       for (const [id, entry] of edits) {
@@ -2363,10 +2327,11 @@
 
     Store.onPersist(snapshot => {
       load(snapshot.reason !== 'external-change');
+      if (snapshot.reason === 'external-change') changed();
     });
     try {
       GM_addValueChangeListener(STORAGE_KEY, (_key, _old, _new, remote) => {
-        if (remote) load();
+        if (remote) { load(); changed(); }
       });
     } catch (error) { recordErrorSafe('action.recent.listener', error); }
 
@@ -2377,22 +2342,43 @@
       return Array.from(groups)[0];
     }
 
-    // 记录一次人工确认的本地屏蔽写入。addedKeys 为空（全部已存在）时不记录：
-    // 撤销按钮必须始终对应一次真实的名单新增。
+    // 本页临时操作独立于 GM。记住当时的全局 ID，同毫秒也能按确认先后合并。
+    const scoped = new Map();
+    let render = null;
+    function changed() {
+      if (render) queueMicrotask(render);
+    }
+
     function record(action, handlers) {
-      const entry = normalizeEntry({
-        id: genRecentId(),
-        at: Date.now(),
-        type: action && action.type,
-        platform: action && action.platform,
-        label: action && action.label,
-        addedKeys: action && action.addedKeys,
-      }, true);
+      const local = action?.type === 'ai' && Number.isSafeInteger(handlers?.scopedCount)
+        && handlers.scopedCount > 0 && typeof handlers.undoScoped === 'function';
+      const entry = normalizeEntry({ ...action, id: genRecentId(), at: Date.now() }, true, local);
       if (!entry) return null;
-      if (handlers) callbacks.set(entry.id, handlers);
-      stageEdit(entry.id, entry);
-      load();
+      if (local) {
+        const order = {};
+        load(false, order);
+        scoped.set(entry.id, {
+          row: { ...entry, addedKeys: [], owners: [], scopedCount: handlers.scopedCount },
+          before: order.before, undo: handlers.undoScoped, mixed: !!entry.addedKeys.length,
+        });
+      }
+      if (entry.addedKeys.length) {
+        if (handlers) callbacks.set(entry.id, { cancel: handlers.cancel, undoLink: handlers.undoLink, linkCount: handlers.linkCount });
+        stageEdit(entry.id, entry);
+        load();
+      }
+      // 仍有全局记录的混合操作保留完整回调，另留最多 20 条纯本页操作。
+      const localOnly = [...scoped.keys()].filter(id => !callbacks.has(id));
+      for (const id of localOnly.slice(0, -MAX_ENTRIES)) scoped.delete(id);
+      changed();
       return entry;
+    }
+
+    const hasGlobal = id => load().some(entry => entry.id === id);
+    function clearScoped() {
+      if (!scoped.size) return;
+      scoped.clear();
+      changed();
     }
 
     // 同次人工审核完成后的增强归入原操作，避免撤销后残留后来补入的身份。
@@ -2406,58 +2392,86 @@
       }
       stageEdit(id, entry);
       load();
+      changed();
       return true;
     }
 
-    function list() {
-      return load().slice();
+    function list(order = {}) {
+      const items = load(false, order).slice();
+      if (!order.before && (scoped.size || items.some(item => !edits.has(item.id)))) order.ready = false;
+      for (const { row, before } of scoped.values()) {
+        const i = items.findIndex(item => item.id === row.id);
+        const entry = i < 0 ? row : { ...items.splice(i, 1)[0], scopedCount: row.scopedCount };
+        if (!before && items.some(item => !item.scopedCount && item.at === row.at)) order.ready = false;
+        const at = items.findIndex(item => item.scopedCount || before?.has(item.id) || item.at < row.at);
+        items.splice(at < 0 ? items.length : at, 0, entry);
+      }
+      return items.slice(0, MAX_ENTRIES);
     }
 
     function remove(id) {
-      if (!load().some(item => item.id === id)) return false;
-      stageEdit(id, null);
-      load();
+      const local = scoped.delete(id);
+      if (hasGlobal(id)) {
+        stageEdit(id, null);
+        load();
+      } else if (!local) return false;
+      changed();
       return true;
     }
 
     function clear() {
+      scoped.clear();
       for (const entry of load()) stageEdit(entry.id, null);
       load();
+      changed();
     }
 
     function typeLabel(type) {
       return TYPE_LABELS[type] || '本地屏蔽';
     }
 
-    // 与既有撤销路径完全一致：Store.removeIdentities + 扫描器重排（由调用方执行）。
-    // 成功后移除该条记录，避免“撤销后仍显示可撤销”的假状态。
+    // 只撤销指定 ID。全局归属暂不可判定时不拆开同一批，保留重试机会。
     function undoById(id) {
-      const entry = load().find((item) => item.id === id);
-      if (!entry) return { ok: false, removed: 0 };
-      const keys = entry.addedKeys.slice();
-      stageEdit(id, null);
+      const order = {};
+      const entry = load(false, order).find(item => item.id === id);
+      const local = scoped.get(id);
+      if (!entry && !local) return { ok: false, removed: 0 };
+      if (local?.mixed && !order.ready) return { ok: false, removed: 0, uncertain: true };
+      scoped.delete(id);
       const handlers = callbacks.get(id);
       callbacks.delete(id);
-      if (handlers && handlers.cancel) handlers.cancel();
-      if (handlers && handlers.undoScoped) handlers.undoScoped();
-      let removed;
-      if (handlers && handlers.undoLink && keys.length === handlers.linkCount) {
-        handlers.undoLink();
-        removed = keys.filter(key => !Store.identityOwner(key)).length;
-      } else {
-        removed = Store.removeIdentities(keys);
+      handlers?.cancel?.();
+      const removedScoped = local ? local.undo() : 0;
+      let removed = 0;
+      if (entry) {
+        const keys = entry.addedKeys.slice();
+        stageEdit(id, null);
+        if (handlers?.undoLink && keys.length === handlers.linkCount) {
+          handlers.undoLink();
+          removed = keys.filter(key => !Store.identityOwner(key)).length;
+        } else {
+          removed = Store.removeIdentities(keys);
+        }
+        load();
       }
-      load();
-      EventLog.record('action.recent.undo', { type: entry.type, removed }, { immediate: true });
-      return { ok: removed > 0, removed, persisted: !Store.hasUnconfirmedWrites() };
+      changed();
+      const type = entry?.type || local.row.type;
+      EventLog.record('action.recent.undo', { type, removed, removedScoped }, { immediate: true });
+      const result = { ok: removed > 0 || removedScoped > 0, removed, persisted: !entry || !Store.hasUnconfirmedWrites() };
+      return local ? { ...result, removedScoped } : result;
     }
 
-    function undoLast() {
-      const latest = load()[0];
+    function undoLast(expected) {
+      const order = {};
+      const latest = list(order)[0];
+      if (!order.ready || (expected !== undefined && expected !== (latest?.id || ''))) {
+        return { ok: false, removed: 0, uncertain: true };
+      }
       return latest ? undoById(latest.id) : { ok: false, removed: 0 };
     }
 
-    return { record, extend, list, remove, clear, undoById, undoLast, typeLabel, platformForKeys, maxEntries: MAX_ENTRIES };
+    return { record, extend, list, remove, clear, clearScoped, hasGlobal, undoById, undoLast, typeLabel, platformForKeys,
+      watch(fn) { render = fn; }, maxEntries: MAX_ENTRIES };
   })();
 
   // ====================================================================
@@ -5098,26 +5112,15 @@
       actionTimer = setTimeout(() => { actionTimer = 0; release(ACTION_HOLD); }, 2400);
     }
 
-    function onPointerOver(event) {
+    function onControlEnter(event) {
       if (touchMode) return;
-      if (isControlTarget(event.target)) expand('pointerover');
+      if (isControlTarget(event.target)) expand(event.type);
     }
 
-    function onPointerOut(event) {
+    function onControlLeave(event) {
       if (touchMode) return;
       if (!isControlTarget(event.target) || isControlTarget(event.relatedTarget)) return;
-      scheduleCollapse(1800, 'pointerout');
-    }
-
-    function onFocusIn(event) {
-      if (touchMode) return;
-      if (isControlTarget(event.target)) expand('focusin');
-    }
-
-    function onFocusOut(event) {
-      if (touchMode) return;
-      if (!isControlTarget(event.target) || isControlTarget(event.relatedTarget)) return;
-      scheduleCollapse(1800, 'focusout');
+      scheduleCollapse(1800, event.type);
     }
 
     function mount() {
@@ -5133,10 +5136,10 @@
       state = touchMode ? 'expanded' : 'collapsed';
       const gear = document.getElementById('ob-gear');
       if (gear) gear.setAttribute('data-ob-dock-state', state);
-      document.addEventListener('pointerover', onPointerOver, true);
-      document.addEventListener('pointerout', onPointerOut, true);
-      document.addEventListener('focusin', onFocusIn, true);
-      document.addEventListener('focusout', onFocusOut, true);
+      document.addEventListener('pointerover', onControlEnter, true);
+      document.addEventListener('pointerout', onControlLeave, true);
+      document.addEventListener('focusin', onControlEnter, true);
+      document.addEventListener('focusout', onControlLeave, true);
       document.addEventListener('pointerdown', (event) => {
         if (event && (event.pointerType === 'touch' || event.pointerType === 'pen')) setTouchMode('pointerdown');
         if (isControlTarget(event.target)) holdPointerAction();
@@ -7117,7 +7120,12 @@
       return false;
     }
 
-    function clear() { const count = entries.size; entries.clear(); return count; }
+    function clear() {
+      const count = entries.size;
+      entries.clear();
+      RecentActions.clearScoped();
+      return count;
+    }
     function snapshot() {
       return Array.from(entries.values()).map((entry) => ({
         token: entry.token,
@@ -9306,7 +9314,11 @@
     if (result?.persisted === false) return '仅在本页撤销，未确认落盘。请到设置的「备份与同步」核对并重试保存。';
     if (result && !result.ok) {
       if (Store.historyState() === 'unknown') return '名单状态已变化或读取异常，请先保留本页变更并刷新核对。';
+      if (result.uncertain) return '无法确定上一次操作，未撤销。请在最近本地屏蔽操作中核对后逐条撤销。';
       return empty || '这条操作已失效，未更改名单';
+    }
+    if (result?.removedScoped) {
+      return '已撤销当前作品 ' + result.removedScoped + ' 项' + (result.removed ? '，移除 ' + result.removed + ' 个新增身份' : '');
     }
     return success;
   }
@@ -17555,10 +17567,6 @@
       };
     }
 
-    function hashFromDmRow(row) {
-      return resolveDmRow(row).hash;
-    }
-
     function formatDmProgress(progress) {
       if (!Number.isFinite(progress) || progress < 0) return '--:--';
       const total = Math.floor(progress / 1000);
@@ -19410,7 +19418,7 @@
         total, completed, pending: Math.max(0, total - completed),
         jobs: jobs.map((job) => ({
           id: job.id, state: job.state, total: job.total, completed: job.completed,
-          linked: job.linked, hashOnly: job.hashOnly, canUndo: job.addedKeys.length > 0,
+          linked: job.linked, hashOnly: job.hashOnly, canUndo: true,
         })),
       };
     }
@@ -19444,15 +19452,13 @@
         const state = job.state === 'paused' ? '页面不可见，已暂停' : '正在后台补充 UID';
         text.textContent = state + '（' + Math.min(job.completed, job.total) + '/' + job.total + '）';
         row.appendChild(text);
-        if (job.addedKeys.length) {
-          const undo = document.createElement('button');
-          undo.type = 'button';
-          undo.className = 'ob-ai-background-undo';
-          undo.textContent = '撤销';
-          undo.title = '撤销这次已确认的本地屏蔽';
-          undo.addEventListener('click', () => undoBackgroundJob(job.id));
-          row.appendChild(undo);
-        }
+        const undo = document.createElement('button');
+        undo.type = 'button';
+        undo.className = 'ob-ai-background-undo';
+        undo.textContent = '撤销';
+        undo.title = '撤销这次已确认的本地屏蔽';
+        undo.addEventListener('click', () => undoBackgroundJob(job.id));
+        row.appendChild(undo);
         node.appendChild(row);
       }
     }
@@ -19473,12 +19479,8 @@
       return { signal, abort: () => { signal.aborted = true; } };
     }
 
-    function appendAddedKeys(target, results) {
-      for (const result of Array.isArray(results) ? results : []) {
-        for (const key of Array.isArray(result && result.addedKeys) ? result.addedKeys : []) {
-          if (!target.includes(key)) target.push(key);
-        }
-      }
+    function addedIdentities(results) {
+      return [...new Set(results.flatMap(result => result.addedKeys))];
     }
 
     function cancelForUndo(id) {
@@ -19491,41 +19493,37 @@
     }
 
     function recordReviewAction(keys, tokens, jobId) {
-      if (!keys.length) return null;
+      if (!keys.length && !tokens.length) return null;
       return RecentActions.record({
         type: 'ai', platform: RecentActions.platformForKeys(keys),
         label: 'AI 审核确认', addedKeys: keys,
       }, {
         cancel: () => cancelForUndo(jobId),
-        undoScoped: () => ScopedBlocks.remove(tokens),
+        scopedCount: tokens.length, undoScoped: () => ScopedBlocks.remove(tokens),
       });
     }
 
-    function createBackgroundJob(groups, baseResults, localTokens) {
+    function createBackgroundJob(groups, addedKeys, basePersisted) {
       const candidates = (Array.isArray(groups) ? groups : [])
         .filter((group) => group && group.kind === 'danmaku'
-          && normalizeIdentityKeys(group.keys).some((key) => /^bili:dmhash:[0-9a-f]{8}$/i.test(key))
+          && normalizeIdentityKeys(group.keys).some(key => addedKeys.includes(key) && /^bili:dmhash:[0-9a-f]{8}$/i.test(key))
           && !normalizeIdentityKeys(group.keys).some((key) => /^bili:uid:\d+$/.test(key)))
         .map((group) => ({ ...group, keys: normalizeIdentityKeys(group.keys) }));
       const hashes = new Set(candidates.flatMap((group) => group.keys
         .filter((key) => /^bili:dmhash:[0-9a-f]{8}$/i.test(key))));
       if (!candidates.length || !hashes.size) return null;
-      const addedKeys = [];
-      appendAddedKeys(addedKeys, baseResults);
       const job = {
         id: 'ai-bg-' + (++backgroundJobSequence),
         routeKey: routeKey(),
         sessionKey: typeof biliDanmakuSessionKey === 'function' ? biliDanmakuSessionKey() : '',
         groups: candidates,
         baseOwners: Array.from(hashes, key => [key, Store.identityOwner(key)]),
-        localTokens,
         action: null,
         total: hashes.size,
         completed: 0,
         linked: 0,
         hashOnly: 0,
-        addedKeys,
-        basePersisted: !baseResults.length || baseResults.persisted !== false,
+        basePersisted,
         state: 'running',
         running: false,
         pauseRequested: false,
@@ -19533,10 +19531,6 @@
         cancelled: false,
         controller: null,
       };
-      backgroundJobs.set(job.id, job);
-      EventLog.record('ai.review.uid-enrich.start', { total: job.total }, { immediate: true });
-      notifyBackgroundChange();
-      void runBackgroundJob(job);
       return job;
     }
 
@@ -19577,14 +19571,13 @@
           return;
         }
         if (job.baseOwners.some(([key, owner]) => !owner || Store.identityOwner(key) !== owner)
-          || (job.action && !RecentActions.list().some(entry => entry.id === job.action.id))) {
+          || !job.action || !RecentActions.hasGlobal(job.action.id)) {
           cancelForUndo(job.id);
           return;
         }
         const enrichmentResults = Store.addIdentityGroups(prepared.records);
-        appendAddedKeys(job.addedKeys, enrichmentResults);
-        if (job.action) RecentActions.extend(job.action.id, job.addedKeys);
-        else job.action = recordReviewAction(job.addedKeys, job.localTokens, job.id);
+        const newKeys = addedIdentities(enrichmentResults);
+        if (newKeys.length) RecentActions.extend(job.action.id, newKeys);
         job.linked = Number(prepared.linked) || 0;
         job.hashOnly = Number(prepared.hashOnly) || 0;
         const persisted = job.basePersisted && (!enrichmentResults.length || enrichmentResults.persisted !== false);
@@ -19596,7 +19589,7 @@
         }, { immediate: true });
         const detail = '后台补充完成：已关联 ' + job.linked + ' 个 UID，' + job.hashOnly + ' 个保留 hash';
         showToast(persisted ? 'AI 建议已确认，' + detail : 'AI 建议已在本页生效但未确认落盘，' + detail + '，请重试或导出备份',
-          job.action ? () => RecentActions.undoById(job.action.id) : null);
+          () => RecentActions.undoById(job.action.id));
       } catch (error) {
         const owned = backgroundJobs.get(job.id) === job;
         const expectedPause = owned && (job.pauseRequested || job.resumeRequested)
@@ -19673,7 +19666,7 @@
       const job = backgroundJobs.get(id);
       if (!job) return false;
       cancelForUndo(id);
-      const result = job.action ? RecentActions.undoById(job.action.id) : null;
+      const result = RecentActions.undoById(job.action.id);
       const removed = result?.removed || 0;
       if (currentScanner) currentScanner.schedule();
       showToast(undoMessage(result, '已撤销本次 AI 屏蔽（移除 ' + removed + ' 个新增身份）'));
@@ -19810,7 +19803,7 @@
       }
       const pending = [];
       for (const fact of facts.slice(0, AI_FACT_MAX_CLAIMS)) {
-        const query = sanitizeAIFactQuery(fact && fact.record && fact.record.text);
+        const query = sanitizeAIFactMetadata(fact && fact.record && fact.record.text, AI_FACT_QUERY_MAX_LENGTH);
         if (!query) { out.set(fact.id, factFallbackResult()); continue; }
         const key = factCacheKey(url, query);
         const cached = factCache.get(key);
@@ -20507,7 +20500,7 @@
     }
 
     function markReviewFeedback(current, candidate, label, source) {
-      if (!current || !candidate || current.feedbackDone.has(candidate.id)) return null;
+      if (!current || !candidate || candidate.scope === 'current' || current.feedbackDone.has(candidate.id)) return null;
       const result = PromptSystem.recordFeedback({ ...candidateFeedbackRecord(candidate), label, source });
       if (result && result.ok) current.feedbackDone.add(candidate.id);
       return result;
@@ -20550,9 +20543,8 @@
     // 审核确认是用户已经做出的本地操作，不应被 B 站 hash→UID 的慢反查
     // 锁在前台。语境候选先写入当前作品会话的 ScopedBlocks；只有审核行明确
     // 选择“全局作者”时才沿用既有名单和 UID 增强链。
-    async function commitReviewSelection(current, selected, initialGroups) {
+    function commitReviewSelection(current, selected, globalGroups) {
       const localCandidates = selected.filter((candidate) => candidate && candidate.scope === 'current' && candidateHasWorkScope(candidate));
-      const globalGroups = (Array.isArray(initialGroups) ? initialGroups : []).filter((group) => group && group.scope !== 'current');
       let localTokens = [];
       let baseResults;
       try {
@@ -20566,18 +20558,10 @@
         }
       } catch (error) {
         if (localTokens.length) ScopedBlocks.remove(localTokens);
-        for (const candidate of selected) {
-          try { markReviewFeedback(current, candidate, 'unknown', 'ai_commit_error'); } catch (feedbackError) {
-            EventLog.recordError('ai.review.commit-feedback', feedbackError);
-          }
-        }
-        EventLog.recordError('ai.review.commit', error);
-        showToast('AI 建议写入失败：' + (error && error.message || error));
-        return { ok: false, error };
+        throw error;
       }
 
-      const addedKeys = [];
-      appendAddedKeys(addedKeys, baseResults);
+      const addedKeys = addedIdentities(baseResults);
       const basePersisted = !baseResults.length || baseResults.persisted !== false;
       for (const candidate of selected) {
         try { markReviewFeedback(current, candidate, 'positive', 'ai_confirmed'); }
@@ -20587,44 +20571,37 @@
         try { current.onCommit(selected); } catch (error) { EventLog.recordError('ai.review.resolve', error); }
       }
       if (currentScanner) currentScanner.schedule();
-      const backgroundJob = globalGroups.length && currentAdapter && currentAdapter.id === 'bilibili'
-        ? createBackgroundJob(globalGroups, baseResults, localTokens) : null;
+      const backgroundJob = globalGroups.length && currentAdapter?.id === 'bilibili'
+        ? createBackgroundJob(globalGroups, addedKeys, basePersisted) : null;
+      const action = recordReviewAction(addedKeys, localTokens, backgroundJob?.id);
+      if (backgroundJob && action) {
+        backgroundJob.action = action;
+        backgroundJobs.set(backgroundJob.id, backgroundJob);
+        EventLog.record('ai.review.uid-enrich.start', { total: backgroundJob.total }, { immediate: true });
+        notifyBackgroundChange();
+        void runBackgroundJob(backgroundJob);
+      }
       EventLog.record('ai.review.commit', {
         background: !!backgroundJob,
         candidateCount: selected.length, scopedCandidateCount: localCandidates.length,
         globalCandidateCount: globalGroups.length, addedKeyCount: addedKeys.length, persisted: basePersisted,
         basePersisted,
       }, { immediate: true });
-      // 只记本次新增的全局身份。后台补充仍归同一操作，局部 token 不写入历史。
-      const action = recordReviewAction(addedKeys, localTokens, backgroundJob && backgroundJob.id);
-      if (backgroundJob) backgroundJob.action = action;
-      // 已屏蔽内容样本（OB-RULE-004）：AI 审核确认的候选自带正文文本，按
-      // 当前平台记录（最多 20 条）；这仍是用户逐条勾选确认的本地动作。
+      // 临时隐藏只针对这次语境，不把正文作为长期正反馈或规则样本。
       recordRuleSamples(
         currentAdapter && currentAdapter.id === 'bilibili' ? 'bili'
           : currentAdapter && currentAdapter.id === 'douyin' ? 'douyin' : '',
-        selected.map((candidate) => ({ text: candidate && candidate.record && candidate.record.text })),
+        selected.filter(candidate => candidate.scope === 'global').map(candidate => ({ text: candidate.record.text })),
       );
       const undo = () => {
-        if (backgroundJob) cancelForUndo(backgroundJob.id);
-        const removedScoped = ScopedBlocks.remove(localTokens);
-        const currentAction = action || (backgroundJob && backgroundJob.action);
-        const result = currentAction ? RecentActions.undoById(currentAction.id) : null;
-        const removedGlobal = result?.removed || 0;
-        if (currentScanner) currentScanner.schedule();
-        showToast(undoMessage(result, '已撤销本次 AI 屏蔽（当前作品 ' + removedScoped + ' 项，全局身份 ' + removedGlobal + ' 个）'));
+        const result = RecentActions.undoById(action.id);
+        showToast(undoMessage(result, '已撤销本次 AI 屏蔽（移除 ' + result.removed + ' 个新增身份）'));
       };
-      if (backgroundJob) {
-        showToast(basePersisted
-          ? 'AI 建议已确认：当前作品 ' + localCandidates.length + ' 项、全局基础屏蔽已生效，正在后台补充 UID'
-          : 'AI 建议已在本页生效但未确认落盘，正在后台补充 UID', undo);
-        return { ok: true, addedKeys, localTokens, persisted: basePersisted, background: true, jobId: backgroundJob.id };
-      }
-      showToast(localCandidates.length || globalGroups.length
-        ? 'AI 建议已确认：当前作品 ' + localCandidates.length + ' 项，全局新增 ' + addedKeys.length + ' 个身份'
-        : (basePersisted ? 'AI 建议已确认' : 'AI 建议已在本页生效但未确认落盘，请重试或导出备份'),
-      localTokens.length || addedKeys.length ? undo : null);
-      return { ok: true, addedKeys, localTokens, persisted: basePersisted, background: false };
+      const pending = backgroundJob && action ? '，正在后台补充 UID' : '';
+      const summary = [localTokens.length && '当前作品 ' + localTokens.length + ' 项',
+        addedKeys.length && '全局新增 ' + addedKeys.length + ' 个身份'].filter(Boolean).join('，') || '没有新增屏蔽';
+      showToast(basePersisted ? 'AI 建议已确认：' + summary + pending
+        : 'AI 建议已在本页生效但未确认落盘，请重试或导出备份' + pending, action ? undo : null);
     }
 
     function showReview(candidates, source, batchCount, ruleCount, options) {
@@ -20834,13 +20811,12 @@
         for (const candidate of selected) {
           candidate.scope = current.scopeInputs.get(candidate.id).value;
         }
-        let groups = selected.map((candidate) => ({
+        const groups = selected.filter(candidate => candidate.scope === 'global').map(candidate => ({
           keys: candidate.record.keys,
           label: candidate.record.label || (candidate.record.kind === 'danmaku' ? 'B站弹幕发送者'
             : candidate.record.kind === 'content' ? 'AI 建议作品作者' : 'AI 建议用户'),
           note: 'AI 智能屏蔽建议：' + candidate.reason + '；代表内容：' + candidate.record.text.slice(0, 300),
           kind: candidate.record.kind,
-          scope: candidate.scope,
         }));
         const preserveFeedbackIds = new Set(selected.map((candidate) => candidate.id));
         EventLog.record('ai.review.commit.start', {
@@ -20850,7 +20826,9 @@
         // 先释放审核浮层，让用户立即回到页面；基础名单写入和 positive 反馈
         // 在同一同步动作中完成，只有 B站弹幕的 UID 增强继续由后台任务处理。
         closeReview('background-commit', true, { preserveFeedbackIds });
-        void commitReviewSelection(current, selected, groups).catch((error) => {
+        try {
+          commitReviewSelection(current, selected, groups);
+        } catch (error) {
           for (const candidate of selected) {
             try { markReviewFeedback(current, candidate, 'unknown', 'ai_commit_error'); } catch (feedbackError) {
               EventLog.recordError('ai.review.commit-feedback', feedbackError);
@@ -20858,7 +20836,7 @@
           }
           EventLog.recordError('ai.review.commit', error);
           showToast('AI 建议写入失败：' + (error && error.message || error));
-        });
+        }
       };
       EventLog.record('ai.review.open', { source, candidateCount: candidates.length, executableCount: candidates.filter((item) => candidateHasWorkScope(item) || (item.record.keys && item.record.keys.length)).length }, { immediate: true });
     }
@@ -22763,6 +22741,7 @@
     let stopLogWatch = () => {};
     let stopSyncWatch = () => {};
     const closePanel = () => {
+      RecentActions.watch(null);
       stopLogWatch(); stopSyncWatch(); panel.remove(); FloatingDock.release('settings');
       const currentGear = document.getElementById('ob-gear');
       if (currentGear) currentGear.setAttribute('aria-expanded', 'false');
@@ -22836,7 +22815,7 @@
     };
     const undoLastButton = panel.querySelector('#ob-undo-last');
     if (undoLastButton) undoLastButton.onclick = () => {
-      const result = RecentActions.undoLast();
+      const result = RecentActions.undoLast(undoLastButton.dataset.recentId);
       showToast(undoMessage(result, `已撤销 ${result.removed} 项`, '没有可撤销的本地屏蔽'));
       refresh();
       if (currentScanner) currentScanner.schedule();
@@ -23173,17 +23152,23 @@
         : '共 0 条记录';
     }
 
-    // 最近本地屏蔽操作（OB-UI-001）：与撤销 toast 同一条移除路径
-    // （Store.removeIdentities + 扫描器重排），撤销后该条记录随之移除。
+    // 菜单、浮条、路由切换和远端变化只刷新名单区，保留未提交的设置输入。
+    RecentActions.watch(() => {
+      if (!panel.isConnected) return;
+      panel.querySelector('#ob-count').textContent = String(Index.size());
+      renderBlocklist();
+      renderRecentActions();
+    });
     function renderRecentActions() {
       const wrap = panel.querySelector('#ob-recent-actions');
       if (!wrap) return;
       wrap.textContent = '';
       const items = RecentActions.list();
+      undoLastButton.dataset.recentId = items[0]?.id || '';
       if (!items.length) {
         const empty = document.createElement('div');
         empty.className = 'ob-recent-empty';
-        empty.textContent = '还没有本地屏蔽操作记录；通过确认气泡拉黑后会在这里保留最近 ' + RecentActions.maxEntries + ' 条，可随时撤销。';
+        empty.textContent = '暂无可撤销操作。这里显示最近 ' + RecentActions.maxEntries + ' 条，当前作品的临时隐藏只在原页可撤销。';
         wrap.appendChild(empty);
         return;
       }
@@ -23200,7 +23185,9 @@
         meta.className = 'ob-meta';
         const platformText = entry.platform === 'mixed' ? '跨平台'
           : (PLATFORM_LABELS[entry.platform] || '');
-        meta.textContent = new Date(entry.at).toLocaleString() + ' · 新增 ' + entry.addedKeys.length + ' 个身份'
+        meta.textContent = new Date(entry.at).toLocaleString()
+          + (entry.scopedCount ? ' · 当前作品 ' + entry.scopedCount + ' 项（仅本页）' : '')
+          + (entry.addedKeys.length ? ' · 新增 ' + entry.addedKeys.length + ' 个身份' : '')
           + (platformText ? ' · ' + platformText : '');
         main.append(title, meta);
         const undoBtn = document.createElement('button');

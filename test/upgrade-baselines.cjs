@@ -4,6 +4,12 @@ const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
 
+const targetVersion = '0.65.1';
+const latest = {
+  version: '0.65.0',
+  commit: '98424e2c326bd3eba6726e1b75087281907495bd',
+  sha256: '4face652004046abf0155653da54e55f294130f55723c869a0949aba121efd5c',
+};
 const previous = {
   version: '0.64.1',
   commit: '436df7a8602c1d1f53f14f86b42c80786a0b304f',
@@ -26,4 +32,4 @@ function readRelease(base) {
   return script;
 }
 
-module.exports = { previous, legacy, readRelease };
+module.exports = { targetVersion, latest, previous, legacy, readRelease };

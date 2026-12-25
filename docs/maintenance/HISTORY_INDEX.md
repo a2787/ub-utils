@@ -27,7 +27,8 @@
 | [plans/2026-10-30-current-dated-archive.md](plans/2026-10-30-current-dated-archive.md) | 2026-10-30 为守住 CURRENT 预算移出的 2026-10-27 日期条目原文（OB-MAINT-003、OB-UI-003、OB-RULE-004、v0.60.0/v0.61.0 事实路由、OB-RULE-003、OB-AI-015、接手调查） | 只在追溯对应日期的范围、证据与当时状态时读取；不追加当前状态 |
 | [plans/2026-11-23-plan-closure.md](plans/2026-11-23-plan-closure.md) | v0.64.0 一键操作与维护工具的已关闭计划 OB-UI-004、OB-MAINT-005 | 原验收范围与限制 |
 | [plans/2026-12-25-current-history-archive.md](plans/2026-12-25-current-history-archive.md) | 2026-10-30 的存储恢复、只读降级、桥接修复与 v0.63.2 发布记录 | 保留原文和证据，仅修正链接 |
-| [plans/2026-12-26-plan-closure.md](plans/2026-12-26-plan-closure.md) | v0.64.1 本地候选的名单、撤销、AI、维护及发布工具五项 | 离线验收和后续限制，公开交付见活动计划 |
+| [plans/2026-12-26-plan-closure.md](plans/2026-12-26-plan-closure.md) | v0.64.1 本地候选的名单、撤销、AI、维护及发布工具五项 | 离线验收和后续限制，公开交付见 CURRENT |
+| [plans/2026-12-26-v0641-validation.md](plans/2026-12-26-v0641-validation.md) | v0.64.1 交付前的三节验证记录 | 升级、扫描和修复依据，交付后状态见 CURRENT |
 | [plans/2026-12-26-context-closure.md](plans/2026-12-26-context-closure.md) | OB-AI-018 至 026 的原范围、验收及离线结论 | 追溯实验和未达标路线，真实站点及真人证据仍待补 |
 | [LEGACY-HISTORY.md](LEGACY-HISTORY.md) | 文档重组前的完整维护与交接记录，保持原顺序和原文字 | 只读历史；不追加当前状态，不作为当前规则来源 |
 

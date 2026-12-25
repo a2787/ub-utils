@@ -27,6 +27,7 @@ function fixture() {
   function tab(...failedKeys) {
     const failures = new Set(failedKeys), listeners = new Map();
     const { Store: store, RecentActions: actions } = script.runInNewContext({
+      Date: class extends Date { static now() { return 1700000000000; } },
       storageBridgeDegraded: false, RuntimeResources: { add: () => noop }, EventLog: { record: noop },
       recordErrorSafe: (name, error) => { if (error?.name === 'ReferenceError') throw error; },
       normalizeIdentityKey: identity, normalizeIdentityKeys: keys => [...new Set(keys.map(identity).filter(Boolean))],
@@ -229,6 +230,206 @@ test('10 历史长期不可写，页内操作与取消回调仍有界', ({ tab, 
   assert.equal(gm[HISTORY], '{');
   assert(x.actions.undoLast().ok);
   assert.equal(x.ids().length, x.actions.maxEntries - 1, '淘汰的记录重新出现');
+});
+
+// OB-UI-006。人工合成回调与计数，绝不向历史写入局部内容、标签或令牌。
+function temporary(tab, addedKeys = []) {
+  let removed = 0;
+  const action = tab.actions.record({ type: 'ai', label: 'AI 审核确认', addedKeys }, {
+    scopedCount: 2, undoScoped: () => { removed++; return 2; },
+  });
+  assert(action && action.id, '真实局部操作应有本页撤销句柄');
+  return { id: action.id, calls: () => removed };
+}
+
+test('11A 局部撤销只在原页可见，菜单不触碰全局历史', ({ tab, keys, ids, writes }) => {
+  const x = tab(), a = x.add(A);
+  writes.length = 0;
+  const b = temporary(x);
+  assert.deepEqual(x.ids(), [b.id, a]);
+  assert.deepEqual(tab().ids(), [a]);
+  assert.deepEqual(ids(), [a]);
+  assert.equal(x.actions.list()[0].scopedCount, 2);
+  const result = x.actions.undoLast();
+  assert(result.ok);
+  assert.equal(result.removedScoped, 2);
+  assert.equal(result.removed, 0);
+  assert.equal(x.actions.undoById(b.id).ok, false);
+  assert.deepEqual(keys(), [A]);
+  assert.deepEqual(writes, []);
+  assert.equal(b.calls(), 1);
+});
+
+test('11B 同一毫秒的全局、局部、跨页新增和局部按实际顺序撤销', ({ tab, keys, ids }) => {
+  const x = tab(), a = x.add(A);
+  const b = temporary(x);
+  const y = tab(), c = y.add(C);
+  x.notify(MAIN, HISTORY);
+  assert.deepEqual(x.ids(), [c, b.id, a]);
+  const d = temporary(x);
+  assert.deepEqual(x.ids(), [d.id, c, b.id, a]);
+  assert(x.actions.undoLast().ok);
+  assert.equal(d.calls(), 1);
+  assert(x.actions.undoLast().ok);
+  assert.deepEqual(keys(), [A]);
+  assert.deepEqual(x.ids(), [b.id, a]);
+  assert.deepEqual(ids(), [a]);
+  assert.equal(b.calls(), 0);
+});
+
+test('12A 混合操作只持久化全局新增，分 P 后保留原归属', ({ tab, history, keys }) => {
+  const x = tab();
+  const item = temporary(x, x.store.addIdentities([A], '人工合成').addedKeys);
+  assert.equal(x.actions.list()[0].scopedCount, 2);
+  assert.deepEqual(Object.keys(history()[0]).sort(), ['addedKeys', 'at', 'id', 'label', 'owners', 'platform', 'type']);
+  assert.deepEqual(tab().ids(), [item.id]);
+  assert(!tab().actions.list()[0].scopedCount);
+  x.actions.clearScoped();
+  assert.deepEqual(x.ids(), [item.id]);
+  assert(!x.actions.list()[0].scopedCount);
+  assert.equal(x.actions.undoById(item.id).removed, 1);
+  assert.equal(item.calls(), 0);
+  assert.deepEqual(keys(), []);
+});
+
+test('12B 混合记录的全局部分在另一页撤销后，仍可只恢复本页，不能误删重加身份', ({ tab, keys, ids }) => {
+  const x = tab();
+  const item = temporary(x, x.store.addIdentities([A], '人工合成').addedKeys);
+  const y = tab();
+  assert(y.actions.undoById(item.id).ok);
+  const b = y.add(A);
+  x.notify(HISTORY, MAIN);
+  assert.deepEqual(x.ids(), [b, item.id]);
+  assert.equal(x.actions.list()[1].addedKeys.length, 0);
+  assert.equal(x.actions.undoById(item.id).removedScoped, 2);
+  assert.deepEqual(keys(), [A]);
+  assert.deepEqual(ids(), [b]);
+  assert.equal(item.calls(), 1);
+});
+
+test('13A 同批全局归属暂不可判定时不做半次撤销，恢复后能重试', ({ tab, keys }) => {
+  const x = tab();
+  const item = temporary(x, x.store.addIdentities([A], '人工合成').addedKeys);
+  x.failures.add(MAIN);
+  assert.equal(x.actions.undoById(item.id).ok, false);
+  assert.equal(item.calls(), 0);
+  assert.deepEqual(keys(), [A]);
+  x.failures.delete(MAIN);
+  const result = x.actions.undoLast();
+  assert.deepEqual([result.ok, result.removed, result.removedScoped], [true, 1, 2]);
+  assert.deepEqual(keys(), []);
+  assert.equal(item.calls(), 1);
+});
+
+test('13B 损坏历史不覆盖，局部记录照常撤销，空提交不得生成记录', ({ tab, gm, writes }) => {
+  gm[HISTORY] = '{';
+  const x = tab();
+  for (const h of [undefined, {}, { scopedCount: 0, undoScoped: noop }, { scopedCount: 2 }]) {
+    assert.equal(x.actions.record({ type: 'ai', addedKeys: [] }, h), null);
+  }
+  assert.equal(x.actions.record({ type: 'quick', addedKeys: [] }, { scopedCount: 1, undoScoped: noop }), null);
+  const item = temporary(x);
+  assert.equal(x.actions.undoLast().ok, false, '历史不可判定时不自动猜最新');
+  assert(x.actions.undoById(item.id).ok);
+  assert.equal(item.calls(), 1);
+  assert.equal(gm[HISTORY], '{');
+  assert.deepEqual(writes, []);
+});
+
+test('14 局部保留上限不挤掉长期历史，过期和清理后旧句柄失效', ({ tab, ids, keys }) => {
+  const x = tab(), a = x.add(A);
+  const items = Array.from({ length: 25 }, () => temporary(x));
+  assert.deepEqual(x.ids(), items.slice(-20).reverse().map(item => item.id));
+  assert.deepEqual(ids(), [a]);
+  assert.equal(x.actions.undoById(items[0].id).ok, false);
+  assert(x.actions.hasGlobal(a));
+  x.actions.clearScoped();
+  assert.equal(x.actions.undoById(items.at(-1).id).ok, false);
+  assert.deepEqual(x.ids(), [a]);
+  assert.deepEqual(keys(), [A]);
+  assert(items.every(item => item.calls() === 0));
+});
+
+test('15A 主名单通知延迟，先已保存的全局 A 在同毫秒也早于本地 B', ({ tab, ids, keys }) => {
+  const x = tab(), y = tab(), a = y.add(A);
+  const b = temporary(x);
+  assert.equal(x.store.historyState(), 'unknown');
+  x.notify(MAIN, HISTORY);
+  assert.deepEqual(x.ids(), [b.id, a]);
+  assert(x.actions.undoLast().ok);
+  assert.equal(b.calls(), 1);
+  assert.deepEqual(keys(), [A]);
+  assert.deepEqual(ids(), [a]);
+});
+
+test('15B 后来的全局新增通知未到时暂停一键撤销，按 ID 撤销纯局部仍安全', ({ tab, keys }) => {
+  const x = tab(), b = temporary(x), y = tab(), c = y.add(C);
+  assert.equal(x.actions.undoLast().ok, false);
+  assert.equal(b.calls(), 0);
+  assert(x.actions.undoById(b.id).ok);
+  assert.deepEqual(keys(), [C]);
+  x.notify(HISTORY, MAIN);
+  assert.deepEqual(x.ids(), [c]);
+});
+
+test('15C 同毫秒且历史不可读时不猜先后，恢复后先核对再按条撤销', ({ tab, keys }) => {
+  const x = tab(), y = tab(), a = y.add(A);
+  x.notify(MAIN);
+  x.failures.add(HISTORY);
+  const b = temporary(x);
+  x.failures.delete(HISTORY);
+  assert.equal(x.actions.undoLast().ok, false);
+  assert.equal(b.calls(), 0);
+  assert.deepEqual(keys(), [A]);
+  assert(x.actions.undoById(b.id).ok);
+  assert.deepEqual(x.ids(), [a]);
+});
+
+test('16 超过一屏的临时记录不得拆掉仍有效的混合操作', ({ tab, keys, ids }) => {
+  const x = tab(), a = temporary(x, x.store.addIdentities([A], '人工合成').addedKeys);
+  const extras = Array.from({ length: 24 }, () => temporary(x));
+  assert.deepEqual(x.ids(), extras.slice(-20).reverse().map(v => v.id));
+  assert.deepEqual(ids(), [a.id]);
+  assert(x.actions.hasGlobal(a.id));
+  assert(x.actions.undoById(a.id).ok);
+  assert.equal(a.calls(), 1);
+  assert.deepEqual(keys(), []);
+  assert(extras.every(v => v.calls() === 0));
+});
+
+test('17 面板显示的上一次已变化时不改动新对象，重新选择后才撤销', ({ tab, keys }) => {
+  const x = tab(), a = x.add(A), b = temporary(x);
+  assert.equal(x.actions.undoLast(a).ok, false);
+  assert.equal(b.calls(), 0);
+  assert(x.actions.undoLast(b.id).ok);
+  assert.deepEqual(keys(), [A]);
+  assert.equal(b.calls(), 1);
+});
+
+test('18 远端后加 B，历史读取失败时不允许按缓存自动删除 A', ({ tab, keys, ids }) => {
+  const x = tab(), a = x.add(A), y = tab(), b = y.add(B);
+  x.failures.add(HISTORY);
+  x.notify(MAIN);
+  assert.equal(x.actions.undoLast().ok, false);
+  assert.deepEqual(keys(), [A,B]);
+  assert.deepEqual(ids(), [b,a]);
+  x.failures.delete(HISTORY);
+  assert(x.actions.undoLast().ok);
+  assert.deepEqual(keys(), [A]);
+});
+
+test('19 一次性读取失败不能把混合撤销拆开', ({ tab, keys }) => {
+  const x = tab();
+  const item = temporary(x, x.store.addIdentities([A], '人工合成').addedKeys);
+  const original = x.store.historyState;
+  let reads = 0;
+  x.store.historyState = () => ++reads === 1 ? 'unknown' : original();
+  assert.equal(x.actions.undoById(item.id).ok, false);
+  assert.equal(item.calls(), 0);
+  assert.deepEqual(keys(), [A]);
+  assert.equal(x.actions.undoById(item.id).removed, 1);
+  assert.equal(item.calls(), 1);
+  assert.deepEqual(keys(), []);
 });
 
 console.log('structure regression | PASS', passed, 'FAIL', failed);
