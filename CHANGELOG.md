@@ -2,11 +2,11 @@
 
 本文件只保留当前版本摘要和稳定入口；完整版本条目见 [docs/changelog/INDEX.md](docs/changelog/INDEX.md)。
 
-## v0.65.1 - 当前作品的撤销与反馈 - 2026-12-26
+## v0.65.1 - 当前作品的撤销与反馈 - 2026-12-26（已公开发布）
 
 修复仅在当前作品隐藏时「撤销上一次」可能误删更早全局记录的问题。混合确认合并显示，跨页顺序不明时提示核对。
 临时确认不再自动记作长期正反馈和规则样本。主名单保存失败时明确提示。
-[使用与升级说明](docs/changelog/v0.65.1.md) · [验证范围](docs/maintenance/CURRENT.md)
+[GitHub Release](https://github.com/a2787/ub-utils/releases/tag/v0.65.1) · [使用与升级说明](docs/changelog/v0.65.1.md) · [验证范围](docs/maintenance/CURRENT.md)
 
 ## v0.65.0 - 讨论质量与语境复核 - 2026-12-26（已公开发布）
 

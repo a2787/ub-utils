@@ -4,12 +4,14 @@
 
 ## 当前版本
 
-- 桌面 Tampermonkey 用户脚本工作区候选为 `0.65.1`，构建 `0.65.1-scoped-undo`。本段记录公开交付前的验收基线。当前公开 [v0.65.0](https://github.com/a2787/ub-utils/releases/tag/v0.65.0)。
-- 最近验证的源码快照：`98424e2c326bd3eba6726e1b75087281907495bd`（已提交版本 v0.65.0）
+- 桌面 Tampermonkey 用户脚本已公开 [v0.65.1](https://github.com/a2787/ub-utils/releases/tag/v0.65.1)，构建 `0.65.1-scoped-undo`。下列版本与摘要对应功能提交，后续文档和独立实验不改变发布脚本。
+- 最近验证的源码快照：`976e8011b85f7df5325b210a42a0d85b936e105c`（已提交版本 v0.65.1）
 - 当前候选源码 SHA-256：`c5267fd27e81f6f3b51afdcc0a75be25cf7cb260f9eac28ef99c17dbdfb14b1e`（UTF-8，CRLF 转 LF，保留末尾换行）
 - [本版行为与回退](../changelog/v0.65.1.md) · [计划](PLAN.md) · [决策](../decisions/0005-context-review.md) · [语境实验](../../scripts/context-lab/README.md)
 
 ## 2026-12-26 v0.65.1 原页撤销和临时反馈
+
+- `structure regression`　OB-UI-006 交付时 master 和 v0.65.1 标签均指向 `976e801`。Release 与说明回读一致。标签和分支两个 raw 读回均为 1,244,183 字节，LF SHA-256 与上方快照一致。[Ubuntu CI](https://github.com/a2787/ub-utils/actions/runs/51863025607) 成功。实验页继续用 v0.65.0 的两份附件。
 
 - `structure regression`　`node test/maintenance-check.cjs --local-only` 共 55 步通过，含 37 组本地回归。`node test/ai-context.cjs` 下的 36 组讨论复核、两种 4B 旧双消息回放与两份 HTML 回放符合原有预期。LF、CRLF 文档门禁均通过。
 
