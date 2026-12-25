@@ -53,7 +53,10 @@ window.GM_xmlhttpRequest = (o) => {
 };
 window.GM_openInTab = () => {};
 `;
-fs.writeFileSync(path.join(ROOT, 'test', '_initqb.js'), SHIM + '\nwindow.__OB_TEST_HOOKS__="omniblock-test-only";\n' + USERSCRIPT + '\n//# sourceURL=omniblock-qb.js');
+const noArtifacts = process.argv.includes('--no-artifacts');
+const initScript = SHIM + '\nwindow.__OB_TEST_HOOKS__="omniblock-test-only";\n' + USERSCRIPT + '\n//# sourceURL=omniblock-qb.js';
+const initPath = path.join(ROOT, 'test', '_initqb.js');
+if (!noArtifacts) fs.writeFileSync(initPath, initScript, 'utf8');
 
 const FIXTURE = `<!doctype html><html><head><meta charset="utf-8"><title>B站真实结构回归页</title></head><body>
 <div id="related"></div>
@@ -276,7 +279,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     }
     return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: FIXTURE });
   });
-  await page.addInitScript({ path: path.join(ROOT, 'test', '_initqb.js') });
+  await page.addInitScript(noArtifacts ? { content: initScript } : { path: initPath });
 
   try {
     await page.goto('https://www.bilibili.com/video/BV1test', { waitUntil: 'domcontentloaded' });
@@ -1522,10 +1525,10 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       };
     });
     const desktopLayout = await layoutState();
-    if (SAVE_SCREENSHOTS) await page.screenshot({ path: path.join(ROOT, 'test', '_shot_dm-manager-desktop.png') });
+    if (!noArtifacts && SAVE_SCREENSHOTS) await page.screenshot({ path: path.join(ROOT, 'test', '_shot_dm-manager-desktop.png') });
     await page.setViewportSize({ width: 390, height: 844 }); await wait(120);
     const mobileLayout = await layoutState();
-    if (SAVE_SCREENSHOTS) await page.screenshot({ path: path.join(ROOT, 'test', '_shot_dm-manager-mobile.png') });
+    if (!noArtifacts && SAVE_SCREENSHOTS) await page.screenshot({ path: path.join(ROOT, 'test', '_shot_dm-manager-mobile.png') });
     await page.setViewportSize(originalViewport); await wait(120);
     if (desktopLayout.exists && desktopLayout.inside && desktopLayout.noPageOverflow && desktopLayout.batchInside && desktopLayout.listScrollable && mobileLayout.exists && mobileLayout.inside && mobileLayout.noPageOverflow && mobileLayout.batchInside && mobileLayout.listScrollable)
       report.pass.push('QB-O 弹幕工具在桌面与 390px 手机视口内无溢出或控件越界');
@@ -1984,7 +1987,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     opusPage.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') report.console.push('[opus ' + m.type() + '] ' + m.text()); });
     opusPage.on('pageerror', (e) => report.pageErrors.push('[opus] ' + String(e)));
     await opusPage.route('**/*', (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: OPUS_FIXTURE }));
-    await opusPage.addInitScript({ path: path.join(ROOT, 'test', '_initqb.js') });
+    await opusPage.addInitScript(noArtifacts ? { content: initScript } : { path: initPath });
     await opusPage.goto('https://www.bilibili.com/opus/12345678901234567890', { waitUntil: 'domcontentloaded' });
     await opusPage.waitForFunction(() => !!window.OB, null, { timeout: 8000 });
     await wait(1200);
@@ -2047,7 +2050,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   else report.fail.push('QB-Y UID 卡片缓存/失败退避契约缺失');
 
   const ok = report.fail.length === 0;
-  fs.writeFileSync(path.join(ROOT, 'test', '_qb_lastrun.json'), JSON.stringify(report, null, 2) + '\n', 'utf8');
+  if (!noArtifacts) fs.writeFileSync(path.join(ROOT, 'test', '_qb_lastrun.json'), JSON.stringify(report, null, 2) + '\n', 'utf8');
   console.log('==== OmniBlock B站回归测试 ====');
   console.log('PASS:', report.pass.length); report.pass.forEach((line) => console.log('  PASS', line));
   console.log('FAIL:', report.fail.length); report.fail.forEach((line) => console.log('  FAIL', line));

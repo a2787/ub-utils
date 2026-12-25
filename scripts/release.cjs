@@ -18,14 +18,13 @@
  *   5. 既有 tag/Release 检测：指向同一目标 commit 才允许跳过；不同 commit 立即失败（exit 2），
  *      绝不覆盖或自动续跑；
  *   6. dry-run 到此为止，只打印将执行的命令；
- *   7. --publish 前置：gh auth status + repo 写权限功能探测；§9 发布前全量清单（自动部分强制
+ *   7. --publish 前置：gh auth status + repo 写权限功能探测；维护流程 §5–6 清单（自动部分强制
  *      运行，degraded-storage/真站探针为人工门禁，须 --confirm-manual-gates 确认）；
  *   8. 依次执行 分支 push → tag 创建 → tag push → gh release create；每步完成打印断点状态，
  *      失败时报告“已完成到哪一步、下一步是什么”，脚本本身不做 commit；
- *   9. 发布后用 tag 路径 raw（不是 master）核对 @version/RUNTIME_BUILD，6 次 × 15s；
- *      耗尽时报“发布已成、raw 待复核”（exit 0），不报发布失败。
+ *   9. 分别比对 tag 与 master 对应提交的 raw 源码，每路最多 6 次，间隔 15s。
  *
- * 出口码：0=通过/完成；1=门禁或校验失败；2=tag/Release 指向不同 commit，需人工裁决。
+ * 出口码：0=通过/完成；1=门禁或校验失败；2=指向冲突；3=已发布但 raw 待核验。
  * 所有子进程 execFileSync 直传、不经 shell；raw 核对仅 https + raw.githubusercontent.com。
  */
 'use strict';
@@ -40,6 +39,7 @@ const PUBLISH = argv.includes('--publish');
 const DRY = !PUBLISH; // 默认 dry-run
 const USERSCRIPT = 'omniblock.user.js';
 const DEFAULT_REPO = 'a2787/ub-utils';
+const AUTO_TESTS = [...require('./local-regressions.cjs'), 'recent-actions', 'maintenance-gates', 'release-verification'];
 
 function flagValue(name) {
   const eq = argv.find((a) => a.startsWith(name + '='));
@@ -54,21 +54,28 @@ const REPO = flagValue('--repo') || DEFAULT_REPO;
 const CONFIRM_MANUAL = argv.includes('--confirm-manual-gates');
 const KNOWN = ['--publish', '--dry-run', '--confirm-manual-gates'];
 const VALUE_FLAGS = ['--commit', '--tag', '--notes', '--repo'];
+if (PUBLISH && argv.includes('--dry-run')) {
+  console.error('--dry-run 和 --publish 不能同时使用');
+  process.exit(1);
+}
+const seen = new Set();
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
-  if (KNOWN.includes(a)) continue;
-  if (VALUE_FLAGS.includes(a)) { i++; continue; } // 下一个参数是其值
-  if (a.startsWith('--') && !VALUE_FLAGS.some((f) => a.startsWith(f + '='))) {
-    console.error('未知参数: ' + a);
+  const name = a.split('=', 1)[0];
+  if (seen.has(name) || !(KNOWN.includes(a) || VALUE_FLAGS.includes(name))) {
+    console.error('参数重复或无法识别');
     process.exit(1);
   }
-  if (!a.startsWith('--') && !VALUE_FLAGS.includes(argv[i - 1])) {
-    console.error('未知参数: ' + a);
+  seen.add(name);
+  if (KNOWN.includes(a)) continue;
+  const value = a === name ? argv[++i] : a.slice(name.length + 1);
+  if (!value?.trim() || value.startsWith('-')) {
+    console.error(name + ' 缺少有效参数');
     process.exit(1);
   }
 }
-if (PUBLISH && DRY === false && !CONFIRM_MANUAL) {
-  console.error('--publish 必须同时带 --confirm-manual-gates，确认 degraded-storage 与（如适用）已授权真站探针已人工完成（见计划 §9 发布前行）。');
+if (PUBLISH && !CONFIRM_MANUAL) {
+  console.error('--publish 必须同时带 --confirm-manual-gates，确认 degraded-storage 与适用的已授权真站探针已人工完成（见维护流程 §5–6）。');
   process.exit(1);
 }
 
@@ -78,7 +85,7 @@ const sh = (cmd, args, opts = {}) => {
     stdio: ['ignore', 'pipe', 'pipe'],
     maxBuffer: 64 * 1024 * 1024, ...opts,
   });
-  return String(out).trim();
+  return cmd === 'git' && args[0] === 'show' ? String(out) : String(out).trim();
 };
 // dry-run 下只调用只读命令（status/show/ls-remote/gh view/auth status/node --check 等）；
 // 写命令（git tag/push、gh release create）由 --publish 分支执行，dry-run 仅打印计划。
@@ -91,14 +98,29 @@ const warn = (msg) => { warnings.push(msg); console.warn('WARN: ' + msg); };
 const ok = (msg) => console.log('OK:   ' + msg);
 
 // ---------- 1. 读取 @version / RUNTIME_BUILD ----------
+const normalize = text => text.replace(/\r\n/g, '\n');
+const metadata = text => ({
+  version: text.match(/^\/\/[ \t]*@version[ \t]+(\d+\.\d+\.\d+)[ \t]*$/m)?.[1],
+  build: text.match(/const\s+RUNTIME_BUILD\s*=\s*'([^']+)'/)?.[1],
+});
+const rawBase = 'https://raw.githubusercontent.com/' + REPO + '/';
+const masterUrl = rawBase + 'master/' + USERSCRIPT;
 const src = fs.readFileSync(path.join(ROOT, USERSCRIPT), 'utf8');
-const vMatch = src.match(/^\/\/\s*@version\s+(\d+\.\d+\.\d+)/m);
-const bMatch = src.match(/const\s+RUNTIME_BUILD\s*=\s*'([^']+)'/);
-if (!vMatch) fail('无法从 ' + USERSCRIPT + ' 解析 @version');
-if (!bMatch) fail('无法从 ' + USERSCRIPT + ' 解析 RUNTIME_BUILD');
+const { version: VERSION, build: BUILD } = metadata(src);
+if (!VERSION) fail('无法从 ' + USERSCRIPT + ' 解析 @version');
+if (!BUILD) fail('无法从 ' + USERSCRIPT + ' 解析 RUNTIME_BUILD');
+if (!/^[\w-]+\/[\w-][\w.-]*$/.test(REPO)) fail('无效的仓库名称');
+function usesMaster(text) {
+  return ['updateURL', 'downloadURL'].every(name => {
+    const urls = [...text.matchAll(new RegExp('^//[ \\t]*@' + name + '[ \\t]+(.*)$', 'gm'))];
+    return urls.length === 1 && urls[0][1].trim() === masterUrl;
+  });
+}
+if (!usesMaster(src)) fail('userscript 更新地址与目标仓库 master 不一致');
+for (const t of AUTO_TESTS) {
+  if (!fs.existsSync(path.join(ROOT, 'test', t + '.cjs'))) fail('缺少必跑脚本 test/' + t + '.cjs');
+}
 if (failures.length) process.exit(1);
-const VERSION = vMatch[1];
-const BUILD = bMatch[1];
 const TAG = TAG_ARG || ('v' + VERSION);
 if (TAG !== 'v' + VERSION) {
   fail('tag ' + TAG + ' 与 @version ' + VERSION + ' 不一致，拒绝（不覆盖既有 tag，须人工裁决）');
@@ -121,11 +143,11 @@ else {
   const treeSrc = trySh('git', ['show', target + ':' + USERSCRIPT]);
   if (treeSrc == null) fail('目标 commit 树内无 ' + USERSCRIPT);
   else {
-    const tv = (treeSrc.match(/^\/\/\s*@version\s+(\d+\.\d+\.\d+)/m) || [])[1];
-    const tb = (treeSrc.match(/const\s+RUNTIME_BUILD\s*=\s*'([^']+)'/) || [])[1];
+    const { version: tv, build: tb } = metadata(treeSrc);
     if (tv !== VERSION) fail('目标 commit 树内 @version=' + tv + ' ≠ 工作区读取 ' + VERSION);
     if (tb !== BUILD) fail('目标 commit 树内 RUNTIME_BUILD=' + tb + ' ≠ 工作区读取 ' + BUILD);
-    if (tv === VERSION && tb === BUILD) ok('目标 commit 树内 version/build 一致');
+    if (normalize(treeSrc) !== normalize(src)) fail('目标 commit 源码与工作区不一致');
+    else ok('目标 commit 树内 version/build/源码一致');
   }
 }
 
@@ -176,8 +198,9 @@ if (localTagDeref) {
 } else if (DRY) {
   console.log('[dry-run] git tag -a ' + TAG + ' -m "OmniBlock v' + VERSION + '" ' + target);
 }
-const remoteTagLines = trySh('git', ['ls-remote', 'origin', 'refs/tags/' + TAG, 'refs/tags/' + TAG + '^{}']) || '';
-const remoteShas = remoteTagLines.split('\n').filter(Boolean).map((l) => l.split(/\t/)[0]);
+const remoteTagLines = trySh('git', ['ls-remote', 'origin', 'refs/tags/' + TAG, 'refs/tags/' + TAG + '^{}']);
+if (remoteTagLines === null) fail('远端 tag 查询失败，无法确认指向');
+const remoteShas = (remoteTagLines || '').split('\n').filter(Boolean).map((l) => l.split(/\t/)[0]);
 if (remoteShas.length) {
   const localTagObj = trySh('git', ['rev-parse', '-q', '--verify', TAG]);
   // 远端指向目标 commit 的两种形态：peeled 行等于 target，或与本地 tag 引用同对象且本地已确认指向 target。
@@ -210,9 +233,11 @@ if (ghAuthed) {
   } else {
     const rel = trySh('gh', ['release', 'view', TAG, '--repo', REPO, '--json', 'tagName', '--jq', '.tagName']);
     if (rel === TAG) {
-      // Release 存在：tag 指向性冲突已由上文失败拦截，能走到这里说明既有 tag 与目标 commit 一致。
-      skipRelease = true;
-      ok('Release ' + TAG + ' 已存在且 tag 指向性一致，跳过创建' + (skipTagPush ? '' : '（注意：本地 tag 需补 push）'));
+      if (!skipTagPush) fail('既有 Release 缺少可确认的远端 tag，须人工裁决');
+      else {
+        skipRelease = true;
+        ok('Release ' + TAG + ' 已存在且 tag 指向性一致，跳过创建');
+      }
     } else if (DRY) {
       console.log('[dry-run] gh release create ' + TAG + ' --repo ' + REPO + ' --target ' + target + ' --title "OmniBlock v' + VERSION + '" --notes-file ' + notes);
     }
@@ -244,7 +269,7 @@ if (pushBranch) console.log(planLine(false, 'git push origin ' + branch));
 console.log(planLine(skipTagCreate, 'git tag -a ' + TAG + ' -m "OmniBlock v' + VERSION + '" ' + target));
 console.log(planLine(skipTagPush, 'git push origin ' + TAG));
 console.log(planLine(skipRelease, 'gh release create ' + TAG + ' --repo ' + REPO + ' --target ' + target + ' --notes-file ' + notes));
-console.log((DRY ? '[dry-run] ' : '') + 'raw 核对: https://raw.githubusercontent.com/' + REPO + '/' + TAG + '/' + USERSCRIPT);
+console.log((DRY ? '[dry-run] ' : '') + 'raw 核对: ' + rawBase + TAG + '/' + USERSCRIPT + ' 和 ' + masterUrl);
 
 if (failures.length) {
   console.error('\n共 ' + failures.length + ' 项失败，' + (warnings.length ? warnings.length + ' 项警告。' : ''));
@@ -257,23 +282,11 @@ if (DRY) {
 }
 
 // ---------- 8. 发布前全量清单（计划 §9，强制；自动部分） ----------
-const AUTO_TESTS = [
-  // CI 22 项（.github/workflows/maintenance.yml）
-  'run', 'state', 'quickblock', 'comment-manager', 'danmaku-auto', 'work-block', 'performance',
-  'weibo-replay', 'userscript-product', 'adapters', 'douyin', 'sync', 'sync-server',
-  'ai-screening', 'ai-prompt-system', 'ai-prompt-eval', 'ai-platforms', 'content-ai',
-  'content-coverage', 'ai-autoload', 'ai-watchdog', 'probe-hygiene',
-  // 差集 headless 项（Task 4.2）与 Phase 2/4 门禁
-  'ui-settings', 'dark-mode', 'rule-manager', 'rule-samples', 'ai-auto-gate', 'ai-batch',
-  'ai-bridge', 'ai-context', 'ai-eval', 'ai-fact-integration', 'ai-retrieval', 'code-health',
-  // gateway-smoke 需要 Docker Linux 引擎，按计划记 blocked，不阻塞当前 userscript 发布；
-  // test/runtime.cjs 是共享夹具库，不是独立测试；Health 覆盖在 quickblock HEALTH-1/2。
-];
 console.log('--- 发布前全量清单（自动部分） ---');
 for (const t of AUTO_TESTS) {
-  const p = path.join(ROOT, 'test', t + '.cjs');
-  if (!fs.existsSync(p)) { warn('清单缺脚本（Phase 未落地）: test/' + t + '.cjs'); continue; }
-  try { sh('node', ['test/' + t + '.cjs']); console.log('PASS ' + t); }
+  const cmd = ['test/' + t + '.cjs'];
+  if (t === 'run' || t === 'quickblock') cmd.push('--no-artifacts');
+  try { sh('node', cmd); console.log('PASS ' + t); }
   catch (e) { fail('发布前全量清单失败: test/' + t + '.cjs（断点：尚未 tag/push/Release，修复后重跑）'); process.exit(1); }
 }
 console.log('人工门禁已由 --confirm-manual-gates 确认：degraded-storage（Edge/Chromium 非 headless）与登录态真站探针（如适用）。');
@@ -296,38 +309,92 @@ try {
   process.exit(1);
 }
 
-// ---------- 10. 发布后 tag 路径 raw 核对（不用 master） ----------
-const rawUrl = 'https://raw.githubusercontent.com/' + REPO + '/' + TAG + '/' + USERSCRIPT;
-const u = new URL(rawUrl);
-if (u.protocol !== 'https:' || u.hostname !== 'raw.githubusercontent.com') { fail('raw 核对 URL 不在白名单'); process.exit(1); }
-const fetchRaw = () => new Promise((resolve) => {
-  https.get(rawUrl, { headers: { 'user-agent': 'omniblock-release' } }, (res) => {
-    if ([301, 302, 307, 308].includes(res.statusCode) && res.headers.location) {
-      const next = new URL(res.headers.location, rawUrl);
-      if (next.protocol !== 'https:' || next.hostname !== 'raw.githubusercontent.com') return resolve('');
-      res.resume();
-      return https.get(next, (r2) => { let b = ''; r2.setEncoding('utf8'); r2.on('data', (c) => { b += c; }); r2.on('end', () => resolve(r2.statusCode === 200 ? b : '')); r2.on('error', () => resolve('')); });
+// ---------- 10. 只读核验；此处失败不得重放发布步骤 ----------
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+function fetchRaw(rawUrl) {
+  return new Promise(resolve => {
+    let active, settled = false;
+    // 整次请求共用截止时间，覆盖 DNS、TLS、一次跳转及持续滴流的响应。
+    const timer = setTimeout(() => {
+      finish('');
+      active?.destroy();
+    }, 10000);
+    function finish(body) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(body);
     }
-    let body = '';
-    res.setEncoding('utf8');
-    res.on('data', (c) => { body += c; });
-    res.on('end', () => resolve(res.statusCode === 200 ? body : ''));
-    res.on('error', () => resolve(''));
-  }).on('error', () => resolve(''));
-});
-let verified = false;
-const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+    function request(location, redirected) {
+      try {
+        const url = new URL(location, rawUrl);
+        // 禁止跳到其他 ref，即使它也在 raw 域下。
+        if (url.origin !== 'https://raw.githubusercontent.com' || url.username || url.password ||
+            url.pathname !== new URL(rawUrl).pathname) return finish('');
+        const req = https.get(url.href, { headers: { 'user-agent': 'omniblock-release' } }, res => {
+          const failed = () => { if (active === req) finish(''); };
+          res.on('error', failed);
+          res.on('aborted', failed);
+          if (settled) return res.destroy();
+          if (res.statusCode !== 200) {
+            active = null;
+            res.destroy();
+            if (!redirected && [301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location) {
+              return request(res.headers.location, true);
+            }
+            return finish('');
+          }
+          let body = '';
+          res.setEncoding('utf8');
+          res.on('data', chunk => { body += chunk; });
+          res.on('end', () => finish(body));
+        });
+        active = req;
+        req.on('error', () => { if (active === req) finish(''); });
+      } catch { finish(''); }
+    }
+    request(rawUrl, false);
+  });
+}
+
+async function verifyRaw(label, url, expected) {
+  const { version, build } = metadata(expected);
+  if (!version || !build || !usesMaster(expected)) return false;
+  const normalized = normalize(expected);
+  for (let attempt = 1; attempt <= 6; attempt++) {
+    const body = await fetchRaw(url);
+    const actual = metadata(body);
+    if (actual.version === version && actual.build === build && normalize(body) === normalized) {
+      ok(label + ' 已核验（第 ' + attempt + ' 次）: @version ' + version + ' / build ' + build + ' / LF 源码一致');
+      return true;
+    }
+    if (attempt < 6) {
+      console.log(label + ' 第 ' + attempt + ' 次未命中，15s 后重试');
+      await delay(15000);
+    }
+  }
+  return false;
+}
+
 (async () => {
-  for (let i = 1; i <= 6; i++) {
-    const body = await fetchRaw();
-    const vOk = (body.match(/^\/\/\s*@version\s+(\d+\.\d+\.\d+)/m) || [])[1] === VERSION;
-    const bOk = body.includes("RUNTIME_BUILD = '" + BUILD + "'");
-    if (vOk && bOk) { console.log('raw 核对通过（第 ' + i + ' 次）: @version ' + VERSION + ' / build ' + BUILD); verified = true; break; }
-    if (i < 6) { console.log('raw 第 ' + i + ' 次未见 ' + VERSION + '/' + BUILD + '（缓存延迟？），15s 后重试…'); await promisify(setTimeout)(15000); }
+  console.log(TAG + ' 已发布，开始只读核验。');
+  // 历史 tag 只与目标提交比对。若 master 已前进，须有可读且包含目标的独立提交。
+  const opts = { timeout: 10000 };
+  const tip = trySh('git', ['ls-remote', 'origin', 'refs/heads/master'], opts)?.split(/\s+/)[0];
+  let masterSource = '';
+  if (tip === target) masterSource = src;
+  else if (/^[a-f0-9]{40,64}$/.test(tip) &&
+      trySh('git', ['merge-base', '--is-ancestor', target, tip], opts) !== null) {
+    console.log('master 已前进，按独立提交核对: ' + tip);
+    masterSource = trySh('git', ['show', tip + ':' + USERSCRIPT], opts) || '';
   }
-  if (!verified) {
-    console.warn('WARN: 发布已成（tag/Release 均在），raw 待复核：稍后手动检查 ' + rawUrl);
-  }
-  console.log('v' + VERSION + ' 发布链完成。断点: branch=' + done.branch + ' tag=' + done.tag + ' tagPush=' + done.tagPush + ' release=' + done.release);
+  const [tagOK, masterOK] = await Promise.all([
+    verifyRaw('tag', rawBase + TAG + '/' + USERSCRIPT, src),
+    verifyRaw('master 更新出口', masterUrl, masterSource),
+  ]);
+  if (!tagOK) warn('tag 待核验: ' + rawBase + TAG + '/' + USERSCRIPT);
+  if (!masterOK) warn('master 更新出口待核验: ' + masterUrl + (masterSource ? '' : '（无法确认对应提交）'));
+  if (!tagOK || !masterOK) process.exit(3);
+  console.log(TAG + ' 发布及双路径核验完成。');
   process.exit(0);
 })();

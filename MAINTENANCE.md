@@ -18,7 +18,7 @@ README、测试、平台探针和历史记录只按任务读取；不要默认�
 ## 当前状态
 
 - 当前版本、发布事实和证据：见 [docs/maintenance/CURRENT.md](docs/maintenance/CURRENT.md)。
-- 当前版本详细发布说明：见 [docs/changelog/v0.63.4.md](docs/changelog/v0.63.4.md)（已公开发布）。
+- 公开版本与本地候选说明见 [版本索引](docs/changelog/INDEX.md)。
 - 历史维护索引：见 [docs/maintenance/HISTORY_INDEX.md](docs/maintenance/HISTORY_INDEX.md)。
 - 历史变更索引：见 [docs/changelog/INDEX.md](docs/changelog/INDEX.md)。
 
@@ -30,8 +30,6 @@ README、测试、平台探针和历史记录只按任务读取；不要默认�
 
 ## 文档大小
 
-活动文档按 UTF-8 字节预算管理：AGENTS 16 KiB、知识树 12 KiB、流程 24 KiB、根入口 16 KiB、当前状态 24 KiB、
-根 changelog 24 KiB、单版本条目 24 KiB、README 64 KiB。超过预算必须拆分、去重并更新知识树；重组前的完整维护/变更记录
-已移动为只读归档，不再是 AI 每轮读写对象。
+活动文档按 UTF-8 字节计量，预算以[维护流程](docs/MAINTENANCE_WORKFLOW.md)和 `test/docs-check.cjs` 为准。归档仅按需追溯。
 
 详细规则、拆分顺序、验证矩阵和交接模板统一见 [docs/MAINTENANCE_WORKFLOW.md](docs/MAINTENANCE_WORKFLOW.md)。

@@ -4,12 +4,26 @@
  * 隔离真站探针。上一轮 MV3/网关检查仍保留在仓库中，但不再是当前交付链；
  * 加 --dedicated 后，追加当前用户授权的专用 Chrome 登录态只读探针；
  * --dedicated-only 则只保留本地门禁和专用链路，避免匿名探针阻断混入当前登录态结论。
- * 运行：node test/maintenance-check.cjs [--dedicated|--dedicated-only]
+ * --local-only 只运行静态门禁、共享回归与离线自检，不运行任何平台或专用浏览器探针。
+ * 运行：node test/maintenance-check.cjs [--local-only|--dedicated|--dedicated-only]
  */
 const { execFileSync, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { ROOT } = require('./runtime.cjs');
+const localSuites = [...require('../scripts/local-regressions.cjs'), 'recent-actions', 'maintenance-gates', 'release-verification'];
+const mode = process.argv[2];
+if (process.argv.length > 3 || (mode !== undefined && !['--local-only', '--dedicated', '--dedicated-only'].includes(mode))) {
+  console.error('用法：node test/maintenance-check.cjs [--local-only|--dedicated|--dedicated-only]');
+  process.exit(1);
+}
+const localOnly = mode === '--local-only';
+for (const name of localSuites) {
+  if (!fs.existsSync(path.join(ROOT, 'test', name + '.cjs'))) {
+    console.error('缺少必跑脚本：test/' + name + '.cjs');
+    process.exit(1);
+  }
+}
 
 const trackedFiles = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' })
   .split(/\r?\n/).filter(Boolean);
@@ -22,8 +36,9 @@ function collectMarkdownFiles(relativeDir) {
     return entry.isFile() && /\.md$/i.test(entry.name) ? [child.replace(/\\/g, '/')] : [];
   });
 }
-const privacyFiles = [...new Set([...trackedFiles, ...collectMarkdownFiles('docs')])]
-  .filter((name) => /^(?:README\.md|CHANGELOG\.md|MAINTENANCE\.md|AGENTS\.md|docs\/.*\.md|omniblock\.user\.js|test\/.*\.cjs)$/.test(name));
+const privacyFiles = [...new Set([...trackedFiles, ...collectMarkdownFiles('docs'), ...localSuites.map(t => 'test/' + t + '.cjs'),
+  'test/ai-lifecycle.cjs', 'scripts/release.cjs', 'scripts/local-regressions.cjs'])]
+  .filter((name) => /^(?:README\.md|CHANGELOG\.md|MAINTENANCE\.md|AGENTS\.md|docs\/.*\.md|omniblock\.user\.js|(?:scripts|test)\/.*\.cjs)$/.test(name));
 for (const extra of ['test/comment-manager.cjs', 'test/weibo-replay.cjs', 'test/danmaku-auto.cjs', 'test/work-block.cjs',
   'test/maintenance-check.cjs', 'test/build-dev-extension.cjs', 'test/dev-extension.cjs', 'test/installed-browser-probe.cjs',
   'test/dev-browser.cjs', 'test/dedicated-browser.cjs', 'test/dedicated-browser-probe.cjs',
@@ -61,44 +76,25 @@ const checks = [
   { label: 'multi-platform content coverage syntax', command: process.execPath, args: ['--check', 'test/content-coverage.cjs'] },
   { label: 'userscript product regression syntax', command: process.execPath, args: ['--check', 'test/userscript-product.cjs'] },
   { label: 'AI Douyin autoload syntax', command: process.execPath, args: ['--check', 'test/ai-autoload.cjs'] },
-  { label: 'generic UI/state', command: process.execPath, args: ['test/run.cjs'] },
-  { label: 'core state', command: process.execPath, args: ['test/state.cjs'] },
-  { label: 'Bilibili', command: process.execPath, args: ['test/quickblock.cjs'] },
-  { label: 'automatic danmaku rules', command: process.execPath, args: ['test/danmaku-auto.cjs'] },
-  { label: 'unified comment manager', command: process.execPath, args: ['test/comment-manager.cjs'] },
-  { label: 'work block', command: process.execPath, args: ['test/work-block.cjs'] },
-  { label: 'performance boundaries', command: process.execPath, args: ['test/performance.cjs'] },
-  { label: 'userscript product regression', command: process.execPath, args: ['test/userscript-product.cjs'] },
-  { label: 'account sync protocol', command: process.execPath, args: ['test/sync.cjs'] },
-  { label: 'independent Python sync server', command: process.execPath, args: ['test/sync-server.cjs'] },
-  { label: 'AI screening', command: process.execPath, args: ['test/ai-screening.cjs'] },
-  { label: 'AI prompt system', command: process.execPath, args: ['test/ai-prompt-system.cjs'] },
+  ...localSuites.map(name => ({
+    label: 'local ' + name, command: process.execPath,
+    args: ['test/' + name + '.cjs', ...(localOnly && ['run', 'quickblock'].includes(name) ? ['--no-artifacts'] : [])],
+  })),
   { label: 'AI prompt offline evaluation syntax', command: process.execPath, args: ['--check', 'test/ai-prompt-eval.cjs'] },
-  { label: 'AI prompt offline evaluation', command: process.execPath, args: ['test/ai-prompt-eval.cjs'] },
-  { label: 'AI platform collection', command: process.execPath, args: ['test/ai-platforms.cjs'] },
-  { label: 'content AI', command: process.execPath, args: ['test/content-ai.cjs'] },
-  { label: 'multi-platform content coverage', command: process.execPath, args: ['test/content-coverage.cjs'] },
-  { label: 'AI Douyin autoload', command: process.execPath, args: ['test/ai-autoload.cjs'] },
-  { label: 'AI request watchdog', command: process.execPath, args: ['test/ai-watchdog.cjs'] },
-  { label: 'probe hygiene', command: process.execPath, args: ['test/probe-hygiene.cjs'] },
   { label: 'dedicated browser probe classification', command: process.execPath, args: ['test/dedicated-browser-probe.cjs', '--self-test'] },
-  { label: 'cross-platform adapters', command: process.execPath, args: ['test/adapters.cjs'] },
   { label: 'content discovery fixtures', command: process.execPath, args: ['test/content-discovery.cjs'] },
-  { label: 'Bilibili isolated real-site probe', command: process.execPath, args: ['test/real-bilibili-probe.cjs', '--verify-local'] },
-  { label: 'Douyin feed', command: process.execPath, args: ['test/douyin.cjs'] },
-  { label: 'Douyin isolated real-site probe', command: process.execPath, args: ['test/real-platform-probe.cjs', 'douyin', '--verify-local'] },
-  { label: 'Weibo replay stress', command: process.execPath, args: ['test/weibo-replay.cjs'] },
-  { label: 'Weibo isolated real-site probe', command: process.execPath, args: ['test/real-platform-probe.cjs', 'weibo', '--verify-local'] },
   { label: 'diff whitespace', command: 'git', args: ['diff', '--check'] },
 ];
 
-const dedicated = process.argv.includes('--dedicated') || process.argv.includes('--dedicated-only');
-if (process.argv.includes('--dedicated-only')) {
-  for (let index = checks.length - 1; index >= 0; index--) {
-    if (/ isolated real-site probe$/.test(checks[index].label)) checks.splice(index, 1);
-  }
+// 只在明确启用对应模式时追加有外部访问的检查。纯本地模式不发现目标、不连接专用浏览器。
+if (!localOnly && mode !== '--dedicated-only') {
+  checks.push(
+    { label: 'Bilibili isolated real-site probe', command: process.execPath, args: ['test/real-bilibili-probe.cjs', '--verify-local'] },
+    { label: 'Douyin isolated real-site probe', command: process.execPath, args: ['test/real-platform-probe.cjs', 'douyin', '--verify-local'] },
+    { label: 'Weibo isolated real-site probe', command: process.execPath, args: ['test/real-platform-probe.cjs', 'weibo', '--verify-local'] },
+  );
 }
-if (dedicated) {
+if (mode === '--dedicated' || mode === '--dedicated-only') {
   checks.push({ label: 'legacy dedicated Chrome harness sync', command: process.execPath,
     args: ['test/dev-browser.cjs', 'sync'] });
   checks.push({ label: 'dedicated Chrome login-state real-site probe', command: process.execPath,

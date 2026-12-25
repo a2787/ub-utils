@@ -26,7 +26,8 @@ AGENTS.md
 ├── docs/decisions/                         ← 不可频繁变化的单项架构决策
 │   ├── 0001-maintenance-control-plane.md
 │   ├── 0002-ai-screening-gateway-boundary.md
-│   └── 0003-mv3-extension-account-sync.md  ← superseded：上一轮 MV3 方案
+│   ├── 0003-mv3-extension-account-sync.md  ← superseded：上一轮 MV3 方案
+│   └── 0004-x-official-block-declined.md   ← X 仅保留本地屏蔽
 ├── sync/                                   ← userscript 账户同步协议与 mock
 │   └── sync-core.js                        ← envelope/CAS/逻辑时钟/墓碑核心
 ├── sync-server/                             ← 独立账户同步服务（只存客户端密文）
@@ -44,6 +45,8 @@ AGENTS.md
 ├── docs/maintenance/HISTORY_INDEX.md      ← 历史事实按需索引
 │   ├── docs/maintenance/plans/             ← 已关闭计划的短归档
 │   ├── docs/maintenance/plans/2026-11-18-current-history-archive.md ← CURRENT 早期日期条目逐字归档
+│   ├── docs/maintenance/plans/2026-12-25-current-history-archive.md ← 10 月 30 日存储和桥接原始证据
+│   ├── docs/maintenance/plans/2026-12-26-plan-closure.md ← v0.64.1 本地候选五项验收与限制
 │   └── docs/maintenance/LEGACY-HISTORY.md ← 重组前只读完整历史
 ├── README.md                              ← 安装用户行为摘要与当前限制
 │   ├── docs/usage/PLATFORMS.md            ← 分平台实现细节、限制与验证状态
@@ -51,7 +54,9 @@ AGENTS.md
 ├── CHANGELOG.md                           ← 当前版本短摘要与历史入口
 └── docs/changelog/
     ├── INDEX.md                           ← 版本条目路由
-    ├── v0.63.4.md                         ← 当前公开版本：三项可发现性改进（齿轮常驻可见 / 规则分组填实 / 首次访问提示）
+    ├── v0.64.1.md                         ← 本地候选：存储保护、撤销与 AI 审核
+    ├── v0.64.0.md                         ← 当前公开版本：一键屏蔽与诊断
+    ├── v0.63.4.md                         ← 已发布历史：设置入口与首次使用提示
     ├── v0.63.3.md                         ← 已发布历史：存储空态防护加固
     ├── v0.63.2.md                         ← 已发布历史：degraded 存储只读降级（数据安全）与桥接就绪快照分块
     ├── v0.63.0.md                         ← 已发布历史：自建界面深色模式
@@ -69,10 +74,12 @@ AGENTS.md
     ├── v0.48.0.md                         ← 历史候选：AI 多平台采集与网关启动
     └── LEGACY-HISTORY.md                  ← 重组前只读完整变更日志
 
-本轮 B站 AI 后台实现说明：`docs/maintenance/plans/2026-09-10-ob-ai-012.md`；推荐 4 的评测/检索方案及实施记录：
-`docs/maintenance/plans/2026-09-10-ob-ai-013.md`。它们是计划的详细执行记录，不替代 `PLAN.md` 的活动状态。验证入口：`test/docs-check.cjs` 维护本知识树的大小、链接、计划、快照、版本和关键内容门禁；受影响平台的
-回归测试和真实探针仍按 `AGENTS.md` 的验证矩阵选择，不在本树中复制测试细节。
 ```
+
+B站 AI 后台和本地评测的历史实现分别见 [OB-AI-012](maintenance/plans/2026-09-10-ob-ai-012.md) 和 [OB-AI-013](maintenance/plans/2026-09-10-ob-ai-013.md)。
+验证矩阵见 [维护流程第 5 节](MAINTENANCE_WORKFLOW.md#5-验证矩阵)。`test/docs-check.cjs` 核查文档、计划、版本和统一行尾后的候选快照。
+`scripts/local-regressions.cjs` 列出本地和发布共用的回归项目，`test/maintenance-gates.cjs` 检查命令边界。
+升级兼容用 `test/userscript-upgrade.cjs`，脚本管理器隔离验收用 `test/tampermonkey-offline.cjs`。单文件实验见 `test/userscript-assembly.cjs`。
 
 ## 按任务路由
 

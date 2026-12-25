@@ -92,13 +92,19 @@
   建立知识树，再继续追加；超过预算不得以追加内容硬撑。历史台账和法律/第三方原文只能作为
   明确标注的只读归档，不得当作活动文档，也不得在归档中继续追加当前事实。
 - 活动计划只保留未关闭项；已验证项应回写 CURRENT、版本 changelog 或历史索引后从活动正文移出。
-- `CURRENT.md` 记录的是“最近验证的源码快照”，不把后续纯文档提交误称为当前功能提交；门禁只要求该快照是
-  当前 `HEAD` 的祖先，并用候选源码 SHA-256 核对工作区 userscript；工作区状态描述必须与实际状态一致。
+- `CURRENT.md` 区分已验证的提交快照与本地候选。快照必须是当前 `HEAD` 的祖先，后续纯文档提交不算功能提交。
+  候选 SHA-256 统一按工作区 userscript 的 UTF-8 内容计算，仅把 CRLF 转为 LF，保留其余字符和末尾换行。
+  原始文件字节校验另列，注明行尾。工作区状态描述必须与实际状态一致。
 - 每次文档或知识树变更至少运行 `node test/docs-check.cjs` 与 `git diff --check`；该检查负责
   发现大小超限、断链、版本不同步以及关键维护入口缺失。检查本身变化时也要同步维护本节和
   `docs/MAINTENANCE_WORKFLOW.md`。
 
 ## 最低验证矩阵
+
+仅做本地回归时用 `node test/maintenance-check.cjs --local-only`。无参数会追加真实站点探针。
+本地结果只记 `structure regression`。用户明确暂缓真站验证时，按 `blocked` 记录原因、缺口和恢复条件。
+维护门禁或发布检查变更须覆盖离线模拟，避免以真实发布试错。
+真实脚本管理器加载合成页面仍为 `structure regression`。只用独立临时配置，方法见维护流程第 5 节。
 
 每次代码改动都必须运行 `node --check omniblock.user.js` 和 `git diff --check`，每次文档/规则/知识树改动都必须运行 `node test/docs-check.cjs` 和 `git diff --check`。完整的「改动范围 → 必跑检查」矩阵、真实站点探针隔离规则见 [MAINTENANCE_WORKFLOW.md 第 5 节](docs/MAINTENANCE_WORKFLOW.md#5-验证矩阵)；全仓只保留这一份权威矩阵，本文件不再复制。
 

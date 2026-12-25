@@ -41,7 +41,7 @@ window.GM_xmlhttpRequest = (opts) => {
     let uid = '';
     try { uid = new URL(requestUrl).searchParams.get('mid') || ''; } catch (error) {}
     window.__cardCalls.push(uid);
-    setTimeout(() => {
+    const respond = () => {
       const cards = {
         '33': { mid: '33', name: 'AI Danmaku User', level_info: { current_level: 5 } },
         '222': { mid: '222', name: 'AI Paused User', level_info: { current_level: 5 } },
@@ -51,7 +51,10 @@ window.GM_xmlhttpRequest = (opts) => {
       if (opts.onload) opts.onload({ status: 200, responseText: JSON.stringify(card
         ? { code: 0, data: { card } }
         : { code: -404, data: null }) });
-    }, Math.max(0, Number(window.__cardDelayMs) || 0));
+    };
+    // OB-UI-005 人工合成迟到回调：即使收到 abort，仍由测试主动交付一次。
+    if (window.__holdCard && uid === '33') window.__releaseCard = respond;
+    else setTimeout(respond, Math.max(0, Number(window.__cardDelayMs) || 0));
     return { abort() {} };
   }
   try { window.__aiBodies.push(JSON.parse(opts.data || '{}')); } catch (error) {}
@@ -117,6 +120,72 @@ const FIXTURE = `<!doctype html><html><head><meta charset="utf-8"><title>B站 AI
 </body></html>`;
 
 function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
+
+// 复用 AI-20/22 的人工合成弹幕和卡片。每例重载独立 GM，只有一条全局操作。
+async function checkGlobalUndo(page, mode) {
+  await page.goto('https://www.bilibili.com/video/ai-screening-fixture');
+  await page.waitForFunction(() => !!window.OB?.ai, null, { timeout: 5000 });
+  await page.evaluate(async () => {
+    window.OB.Store.setSetting('aiAutoAnalyze', false);
+    window.__holdCard = true;
+    const response = await fetch('https://api.bilibili.com/x/v2/dm/web/seg.so?type=1&oid=67890&segment_index=1');
+    await response.arrayBuffer();
+  });
+  await page.waitForFunction(() => window.OB.adapters.bilibili.collectAIRecords(document)
+    .some(item => item.kind === 'danmaku' && item.text === 'AI弹幕拉踩内容'), null, { timeout: 5000 });
+  await page.evaluate(async () => { await window.OB.ai.analyzePage('不许拉踩'); });
+  const rows = page.locator('#ob-ai-review .ob-ai-candidate');
+  const dm = rows.filter({ hasText: 'AI弹幕拉踩内容' });
+  await dm.waitFor({ timeout: 5000 });
+  await rows.evaluateAll(nodes => {
+    for (const row of nodes) {
+      const box = row.querySelector('input[type="checkbox"]');
+      if (box && box.checked !== row.textContent.includes('AI弹幕拉踩内容')) box.click();
+    }
+  });
+  await dm.locator('.ob-ai-candidate-scope').selectOption('global', { timeout: 3000 });
+  const snapshot = () => page.evaluate(() => ({
+    hash: window.OB.Index.isBlocked('bili:dmhash:0a6216d9'),
+    uid: window.OB.Index.isBlocked('bili:uid:33'),
+    persons: Object.keys(JSON.parse(window.__gm['omniblock:data:v1']).persons).length,
+    jobs: window.OB.ai.status().background.total,
+    bar: !!document.querySelector('#ob-ai-background-status .ob-ai-background-undo'),
+    history: window.OB.recentActions.list().map(entry => entry.type),
+  }));
+  const before = await snapshot();
+  await page.locator('#ob-ai-review .ob-ai-confirm').click({ timeout: 3000 });
+  await page.waitForFunction(() => typeof window.__releaseCard === 'function', null, { timeout: 5000 });
+  const pending = await snapshot();
+  const release = () => page.evaluate(() => {
+    const respond = window.__releaseCard;
+    window.__releaseCard = null;
+    respond();
+  });
+  if (mode === 'completed') {
+    await release();
+    await page.waitForFunction(() => window.OB.ai.status().background.total === 0
+      && window.OB.Index.isBlocked('bili:uid:33'), null, { timeout: 5000 });
+  }
+  const ready = mode === 'completed' ? await snapshot() : pending;
+  let undone = true;
+  if (mode === 'bar') {
+    await page.locator('#ob-ai-background-status .ob-ai-background-undo').click({ timeout: 3000 });
+  } else {
+    undone = await page.evaluate(() => window.OB.recentActions.undoLast().ok);
+  }
+  const immediate = await snapshot();
+  if (mode !== 'completed') await release();
+  await sleep(350);
+  const after = await snapshot();
+  const replay = await page.evaluate(() => window.OB.recentActions.undoLast().ok);
+  const empty = s => !s.hash && !s.uid && !s.persons && !s.jobs && !s.bar && !s.history.length;
+  if (!empty(before) || !pending.hash || pending.uid || pending.jobs !== 1 || !pending.bar
+    || pending.history.length !== 1 || pending.history[0] !== 'ai'
+    || !ready.hash || ready.uid !== (mode === 'completed') || !undone
+    || !empty(immediate) || !empty(after) || replay) {
+    throw new Error(JSON.stringify({ before, pending, ready, undone, immediate, after, replay }));
+  }
+}
 
 (async () => {
   const report = { pass: [], fail: [], console: [], expectedConsole: [], pageErrors: [] };
@@ -395,103 +464,6 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
   } else report.fail.push('AI-16 B站弹幕数据段增量分析异常：' + JSON.stringify(aiDanmakuIncrement));
   await page.evaluate(() => window.OB.ai.closeReview());
 
-  // 人工合成：模拟 B站评论组件先挂载 thread 容器、稍后才 attachShadow 并
-  // 填充子评论。此时首轮扫描已经结束；只有滚动/点击交互触发重新发现开放
-  // ShadowRoot，才应把这条新记录交给下一次有界 AI 分析。
-  const beforeNestedCommentBodies = await page.evaluate(() => (window.__aiBodies || []).length);
-  await page.evaluate(async () => {
-    const comments = document.getElementById('comments');
-    const root = comments && comments.shadowRoot;
-    if (!root) return;
-    const thread = document.createElement('bili-comment-thread-renderer');
-    root.appendChild(thread);
-    await new Promise((resolve) => setTimeout(resolve, 120));
-    const threadShadow = thread.attachShadow({ mode: 'open' });
-    const replies = document.createElement('bili-comment-replies-renderer');
-    const repliesShadow = replies.attachShadow({ mode: 'open' });
-    const reply = document.createElement('bili-comment-reply-renderer');
-    reply.__data = { mid: '987', root: '654', rpid: '9870', member: { mid: '987', uname: '人工合成子评论用户' } };
-    const replyShadow = reply.attachShadow({ mode: 'open' });
-    const link = document.createElement('a'); link.className = 'user-name';
-    link.href = 'https://space.bilibili.com/987'; link.textContent = '人工合成子评论用户';
-    const body = document.createElement('bili-rich-text');
-    const bodyShadow = body.attachShadow({ mode: 'open' });
-    const bodyText = document.createElement('p'); bodyText.textContent = '这是一条延迟子评论内容';
-    bodyShadow.appendChild(bodyText);
-    replyShadow.append(link, body);
-    repliesShadow.appendChild(reply);
-    threadShadow.appendChild(replies);
-    await new Promise((resolve) => setTimeout(resolve, 60));
-    window.dispatchEvent(new Event('scroll'));
-  });
-  await page.waitForFunction((expected) => (window.__aiBodies || []).length >= expected,
-    beforeNestedCommentBodies + 1, { timeout: 5000 }).catch(() => {});
-  await sleep(80);
-  const nestedComment = await page.evaluate(() => {
-    const bodies = window.__aiBodies || [];
-    const latest = bodies[bodies.length - 1] || {};
-    let input = {};
-    try { input = JSON.parse(latest.messages && latest.messages[1] && latest.messages[1].content || '{}'); } catch (error) {}
-    return { count: bodies.length, items: input.items || [], status: window.OB.ai.status() };
-  });
-  if (nestedComment.count === beforeNestedCommentBodies + 1
-    && nestedComment.items.length === 1
-    && nestedComment.items[0].kind === 'comment'
-    && nestedComment.items[0].text === '这是一条延迟子评论内容'
-    && nestedComment.status.analyzed === nestedComment.status.records
-    && nestedComment.status.newRecords === 1
-    && !/晚到引战内容|AI弹幕拉踩内容/.test(JSON.stringify(nestedComment.items))) {
-    report.pass.push('AI-17 B站嵌套子评论经滚动交互后触发只含新记录的增量分析');
-  } else report.fail.push('AI-17 B站嵌套子评论交互增量分析异常：' + JSON.stringify(nestedComment));
-  await page.evaluate(() => window.OB.ai.closeReview());
-
-  const beforeNestedClickBodies = await page.evaluate(() => (window.__aiBodies || []).length);
-  await page.evaluate(async () => {
-    const comments = document.getElementById('comments');
-    const root = comments && comments.shadowRoot;
-    if (!root) return;
-    const thread = document.createElement('bili-comment-thread-renderer');
-    root.appendChild(thread);
-    await new Promise((resolve) => setTimeout(resolve, 120));
-    const threadShadow = thread.attachShadow({ mode: 'open' });
-    const replies = document.createElement('bili-comment-replies-renderer');
-    const repliesShadow = replies.attachShadow({ mode: 'open' });
-    const reply = document.createElement('bili-comment-reply-renderer');
-    reply.__data = { mid: '988', root: '655', rpid: '9880', member: { mid: '988', uname: '人工合成点击子评论用户' } };
-    const replyShadow = reply.attachShadow({ mode: 'open' });
-    const link = document.createElement('a'); link.className = 'user-name';
-    link.href = 'https://space.bilibili.com/988'; link.textContent = '人工合成点击子评论用户';
-    const body = document.createElement('bili-rich-text');
-    const bodyShadow = body.attachShadow({ mode: 'open' });
-    const bodyText = document.createElement('p'); bodyText.textContent = '这是一条点击后加载的子评论内容';
-    bodyShadow.appendChild(bodyText);
-    replyShadow.append(link, body);
-    repliesShadow.appendChild(reply);
-    threadShadow.appendChild(replies);
-    await new Promise((resolve) => setTimeout(resolve, 60));
-    reply.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
-  });
-  await page.waitForFunction((expected) => (window.__aiBodies || []).length >= expected,
-    beforeNestedClickBodies + 1, { timeout: 5000 }).catch(() => {});
-  await sleep(80);
-  const nestedClickComment = await page.evaluate(() => {
-    const bodies = window.__aiBodies || [];
-    const latest = bodies[bodies.length - 1] || {};
-    let input = {};
-    try { input = JSON.parse(latest.messages && latest.messages[1] && latest.messages[1].content || '{}'); } catch (error) {}
-    return { count: bodies.length, items: input.items || [], status: window.OB.ai.status() };
-  });
-  if (nestedClickComment.count === beforeNestedClickBodies + 1
-    && nestedClickComment.items.length === 1
-    && nestedClickComment.items[0].kind === 'comment'
-    && nestedClickComment.items[0].text === '这是一条点击后加载的子评论内容'
-    && nestedClickComment.status.analyzed === nestedClickComment.status.records
-    && nestedClickComment.status.newRecords === 1
-    && !/延迟子评论内容|AI弹幕拉踩内容/.test(JSON.stringify(nestedClickComment.items))) {
-    report.pass.push('AI-18 B站嵌套子评论经点击交互后触发只含新记录的增量分析');
-  } else report.fail.push('AI-18 B站嵌套子评论点击增量分析异常：' + JSON.stringify(nestedClickComment));
-  await page.evaluate(() => window.OB.ai.closeReview());
-
   await page.evaluate(() => window.OB.openOptions());
   await page.waitForSelector('#ob-panel');
   const settingsHasAI = await page.locator('#ob-panel #ob-ai-enabled').count();
@@ -686,6 +658,115 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
     + ' provider429Responses=' + provider429Responses + ' 未核销豁免=' + expectedProvider429Console
     + ' expectedConsole=' + report.expectedConsole.length + ' recovered=' + recovered);
 
+  }
+  // 上一页的首轮、评论增量和弹幕增量已经用完三批。在新的合成页保留
+  // 首轮 + 滚动 + 点击三个独立的包，继续逐条核对请求内容和累计状态。
+  await page.goto('https://www.bilibili.com/video/ai-screening-nested-fixture', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.OB?.ai?.pendingCount() > 0, null, { timeout: 8000 });
+  // 人工合成：模拟 B站评论组件先挂载 thread 容器、稍后才 attachShadow 并
+  // 填充子评论。此时首轮扫描已经结束；只有滚动/点击交互触发重新发现开放
+  // ShadowRoot，才应把这条新记录交给下一次有界 AI 分析。
+  const beforeNestedCommentBodies = await page.evaluate(() => (window.__aiBodies || []).length);
+  await page.evaluate(async () => {
+    const comments = document.getElementById('comments');
+    const root = comments && comments.shadowRoot;
+    if (!root) return;
+    const thread = document.createElement('bili-comment-thread-renderer');
+    root.appendChild(thread);
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    const threadShadow = thread.attachShadow({ mode: 'open' });
+    const replies = document.createElement('bili-comment-replies-renderer');
+    const repliesShadow = replies.attachShadow({ mode: 'open' });
+    const reply = document.createElement('bili-comment-reply-renderer');
+    reply.__data = { mid: '987', root: '654', rpid: '9870', member: { mid: '987', uname: '人工合成子评论用户' } };
+    const replyShadow = reply.attachShadow({ mode: 'open' });
+    const link = document.createElement('a'); link.className = 'user-name';
+    link.href = 'https://space.bilibili.com/987'; link.textContent = '人工合成子评论用户';
+    const body = document.createElement('bili-rich-text');
+    const bodyShadow = body.attachShadow({ mode: 'open' });
+    const bodyText = document.createElement('p'); bodyText.textContent = '这是一条延迟子评论内容';
+    bodyShadow.appendChild(bodyText);
+    replyShadow.append(link, body);
+    repliesShadow.appendChild(reply);
+    threadShadow.appendChild(replies);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    window.dispatchEvent(new Event('scroll'));
+  });
+  await page.waitForFunction((expected) => (window.__aiBodies || []).length >= expected,
+    beforeNestedCommentBodies + 1, { timeout: 5000 }).catch(() => {});
+  await sleep(80);
+  const nestedComment = await page.evaluate(() => {
+    const bodies = window.__aiBodies || [];
+    const latest = bodies[bodies.length - 1] || {};
+    let input = {};
+    try { input = JSON.parse(latest.messages && latest.messages[1] && latest.messages[1].content || '{}'); } catch (error) {}
+    return { count: bodies.length, items: input.items || [], status: window.OB.ai.status() };
+  });
+  if (nestedComment.count === beforeNestedCommentBodies + 1
+    && nestedComment.items.length === 1
+    && nestedComment.items[0].kind === 'comment'
+    && nestedComment.items[0].text === '这是一条延迟子评论内容'
+    && nestedComment.status.analyzed === nestedComment.status.records
+    && nestedComment.status.newRecords === 1
+    && !/晚到引战内容|AI弹幕拉踩内容/.test(JSON.stringify(nestedComment.items))) {
+    report.pass.push('AI-17 B站嵌套子评论经滚动交互后触发只含新记录的增量分析');
+  } else report.fail.push('AI-17 B站嵌套子评论交互增量分析异常：' + JSON.stringify(nestedComment));
+  await page.evaluate(() => window.OB.ai.closeReview());
+
+  const beforeNestedClickBodies = await page.evaluate(() => (window.__aiBodies || []).length);
+  await page.evaluate(async () => {
+    const comments = document.getElementById('comments');
+    const root = comments && comments.shadowRoot;
+    if (!root) return;
+    const thread = document.createElement('bili-comment-thread-renderer');
+    root.appendChild(thread);
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    const threadShadow = thread.attachShadow({ mode: 'open' });
+    const replies = document.createElement('bili-comment-replies-renderer');
+    const repliesShadow = replies.attachShadow({ mode: 'open' });
+    const reply = document.createElement('bili-comment-reply-renderer');
+    reply.__data = { mid: '988', root: '655', rpid: '9880', member: { mid: '988', uname: '人工合成点击子评论用户' } };
+    const replyShadow = reply.attachShadow({ mode: 'open' });
+    const link = document.createElement('a'); link.className = 'user-name';
+    link.href = 'https://space.bilibili.com/988'; link.textContent = '人工合成点击子评论用户';
+    const body = document.createElement('bili-rich-text');
+    const bodyShadow = body.attachShadow({ mode: 'open' });
+    const bodyText = document.createElement('p'); bodyText.textContent = '这是一条点击后加载的子评论内容';
+    bodyShadow.appendChild(bodyText);
+    replyShadow.append(link, body);
+    repliesShadow.appendChild(reply);
+    threadShadow.appendChild(replies);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    reply.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+  });
+  await page.waitForFunction((expected) => (window.__aiBodies || []).length >= expected,
+    beforeNestedClickBodies + 1, { timeout: 5000 }).catch(() => {});
+  await sleep(80);
+  const nestedClickComment = await page.evaluate(() => {
+    const bodies = window.__aiBodies || [];
+    const latest = bodies[bodies.length - 1] || {};
+    let input = {};
+    try { input = JSON.parse(latest.messages && latest.messages[1] && latest.messages[1].content || '{}'); } catch (error) {}
+    return { count: bodies.length, items: input.items || [], status: window.OB.ai.status() };
+  });
+  if (nestedClickComment.count === beforeNestedClickBodies + 1
+    && nestedClickComment.items.length === 1
+    && nestedClickComment.items[0].kind === 'comment'
+    && nestedClickComment.items[0].text === '这是一条点击后加载的子评论内容'
+    && nestedClickComment.status.analyzed === nestedClickComment.status.records
+    && nestedClickComment.status.newRecords === 1
+    && !/延迟子评论内容|AI弹幕拉踩内容/.test(JSON.stringify(nestedClickComment.items))) {
+    report.pass.push('AI-18 B站嵌套子评论经点击交互后触发只含新记录的增量分析');
+  } else report.fail.push('AI-18 B站嵌套子评论点击增量分析异常：' + JSON.stringify(nestedClickComment));
+  await page.evaluate(() => window.OB.ai.closeReview());
+
+  for (const [mode, label] of [['bar', '浮条立即撤销'], ['recent', '最近操作立即撤销'], ['completed', '后台完成后撤销']]) {
+    try {
+      await checkGlobalUndo(page, mode);
+      report.pass.push('OB-UI-005 AI 全局弹幕' + label + '，名单、任务及可执行历史均清空');
+    } catch (error) {
+      report.fail.push('OB-UI-005 AI 全局弹幕' + label + '：' + error.message);
+    }
   }
   await browser.close();
   console.log('PASS:', report.pass.join(' | ') || '无');

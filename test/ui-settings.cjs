@@ -3,11 +3,12 @@
  * 覆盖：分组导航（UI-IA-1）、名单搜索/平台筛选与计数（UI-LIST-1）、
  * 撤销窗口默认 10 秒且可配置（UI-UNDO-1）、最近本地屏蔽操作与撤销
  * （UI-ACTIONS-1）、关键路径自建确认浮层（UI-MODAL-1，含源码级断言）。
- * 运行：node test/ui-settings.cjs
+ * 运行：node test/ui-settings.cjs；加 --undo-only 仅跑源码断言和 OB-UI-005
  */
 const { launchChromium, ROOT } = require('./runtime.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
+const { isDeepStrictEqual } = require('node:util');
 
 const USERSCRIPT = fs.readFileSync(path.join(ROOT, 'omniblock.user.js'), 'utf8');
 const LOCAL_VERSION = (USERSCRIPT.match(/\/\/\s*@version\s+([\d.]+)/) || [, '0.0.0'])[1];
@@ -29,7 +30,8 @@ window.GM_getValue = (k,d) => (k in window.__gm ? window.__gm[k] : d);
 window.GM_setValue = (k,v) => { window.__gm[k] = v; };
 window.GM_deleteValue = (k) => { delete window.__gm[k]; };
 window.GM_addStyle = (css) => { const add=()=>{ const s=document.createElement('style'); s.textContent=css; (document.head||document.documentElement).appendChild(s); }; if(document.head||document.documentElement) add(); else document.addEventListener('DOMContentLoaded', add); };
-window.GM_registerMenuCommand = () => {};
+window.__menus = new Map();
+window.GM_registerMenuCommand = (name, callback) => window.__menus.set(name, callback);
 window.GM_addValueChangeListener = () => {};
 window.GM_info = { script: { name:'本地内容过滤增强', version:'${LOCAL_VERSION}', namespace:'https://github.com/a2787/ub-utils' } };
 window.GM_xmlhttpRequest = (o) => { if (o && o.onerror) { try { o.onerror(new Error('no net in test')); } catch(e){} } return { abort(){} }; };
@@ -72,6 +74,219 @@ makeComment(222, 'Bob');
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// OB-UI-005：地址、身份、列表与 GM 都是人工合成。每例新文档，仅重载例传递 GM。
+const fixtureUrl = 'https://www.bilibili.com/video/ui-settings-fixture';
+async function runUndoCases(page, report) {
+  const A = 'bili:uid:111', B = 'bili:uid:222';
+  const quickA = ['quick', A], quickB = ['quick', B];
+  const quick = (...mids) => page.evaluate((ids) => {
+    for (const mid of ids) {
+      window.__commentRenderer(mid).shadowRoot.querySelector('bili-comment-menu')
+        .shadowRoot.querySelector('.ob-quick').click();
+    }
+  }, mids);
+  const menu = () => page.evaluate(() => window.__menus.get('撤销上一次本地屏蔽')());
+  const toast = page.locator('#ob-toast button');
+  async function bulk() {
+    await page.evaluate(() => {
+      const modal = document.createElement('div');
+      modal.id = 'undo-list';
+      modal.setAttribute('role', 'dialog');
+      modal.innerHTML = '<header>人工合成用户</header><a href="//space.bilibili.com/111">Alice</a><a href="//space.bilibili.com/222">Bob</a>';
+      document.body.appendChild(modal);
+    });
+    await page.locator('#undo-list .ob-bulk').evaluate(button => button.click());
+    await page.locator('#ob-confirm .ob-ok').click();
+    await toast.waitFor();
+  }
+
+  // 累积差异，避免历史残留的首个失败掩盖后续误删。
+  async function scenario(name, run) {
+    const errors = [];
+    function check(step, actual, expected) {
+      if (!isDeepStrictEqual(actual, expected)) {
+        errors.push(step + ' 实际 ' + JSON.stringify(actual) + ' 预期 ' + JSON.stringify(expected));
+      }
+    }
+    async function state(step, keys, history) {
+      const result = await page.evaluate((ids) => {
+        const data = JSON.parse(window.__gm['omniblock:data:v1']);
+        const saved = JSON.parse(window.__gm['omniblock:recent-actions:v1'] || '[]');
+        const entries = window.OB.recentActions.list();
+        const summarize = items => items.map(e => [e.type, ...e.addedKeys.slice().sort()]);
+        return {
+          index: ids.filter(key => window.OB.Index.isBlocked(key)),
+          stored: Object.values(data.persons).flatMap(p => p.identities).sort(),
+          history: summarize(entries), saved: summarize(saved),
+          ids: entries.map(e => e.id), savedIds: saved.map(e => e.id),
+        };
+      }, [A, B]);
+      check(step + ' 名单', result.index, keys);
+      check(step + ' GM名单与内存', result.stored, result.index);
+      check(step + ' 历史', result.history, history);
+      check(step + ' GM历史与内存', result.saved, result.history);
+      check(step + ' GM操作ID', result.savedIds, result.ids);
+      return result.ids;
+    }
+    try {
+      await page.goto(fixtureUrl, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => !!window.OB);
+      await page.evaluate(() => {
+        window.OB.Store.setSetting('quickBlockNoConfirm', true);
+        window.OB.setupQuickBlock();
+      });
+      for (const mid of [111, 222]) {
+        await page.locator('#comment-' + mid + ' .ob-quick').first().waitFor({ state: 'attached' });
+      }
+      await run(state, check);
+    } catch (e) { errors.push(e.message); }
+    if (errors.length) report.fail.push(name + ' ' + errors.join('；'));
+    else report.pass.push(name);
+  }
+
+  for (const useToast of [false, true]) {
+    await scenario(useToast ? 'UI-005-2 浮条撤 B 后菜单撤 A' : 'UI-005-1 菜单倒序与空提示', async (state, check) => {
+      await quick(111, 222);
+      await state('连点', [A, B], [quickB, quickA]);
+      if (useToast) await toast.click();
+      else await menu();
+      await state('撤B', [A], [quickA]);
+      await menu();
+      check('菜单撤A提示', await page.locator('#ob-toast').innerText(), '已撤销 1 项');
+      await state('撤A', [], []);
+      await menu();
+      check('空提示', await page.locator('#ob-toast').innerText(), '没有可撤销的本地屏蔽');
+      await state('空撤销', [], []);
+    });
+  }
+
+  for (const reload of [false, true]) {
+    await scenario(reload ? 'UI-005-4 GM重载后旧批量不可撤' : 'UI-005-3 重加后旧批量不可撤', async (state, check) => {
+      await bulk();
+      const [oldId] = await state('批量', [A, B], [['bulk', A, B]]);
+      await toast.click();
+      await state('浮条撤批量', [], []);
+      await quick(111);
+      const [newId] = await state('重加', [A], [quickA]);
+      if (reload) {
+        await page.evaluate(() => sessionStorage.setItem('syntheticGM', JSON.stringify(window.__gm)));
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await page.waitForFunction(() => !!window.OB);
+        await state('重载', [A], [quickA]);
+      }
+      await page.evaluate(() => window.OB.openOptions());
+      const rows = page.locator('#ob-recent-actions .ob-recent-item');
+      await rows.first().waitFor({ state: 'attached' });
+      check('面板仅有新操作', await rows.evaluateAll((items, id) =>
+        items.map(item => item.dataset.recentId === id ? 'new' : 'other'), newId), ['new']);
+      const oldButton = page.locator('#ob-recent-actions [data-recent-id="' + oldId + '"] .ob-recent-undo');
+      if (await oldButton.count()) await oldButton.click();
+      await state('旧操作检查后', [A], [quickA]);
+    });
+  }
+
+  await scenario('UI-005-5 已失效浮条回调不得删除重加身份', async (state) => {
+    await bulk();
+    // 人工保留旧节点模拟迟到回调，菜单已替换浮条，非可见点击。
+    await toast.evaluate(button => { window.__oldUndo = button; });
+    await menu();
+    await state('菜单撤批量', [], []);
+    await quick(111);
+    await state('重加', [A], [quickA]);
+    await page.evaluate(() => window.__oldUndo.click());
+    await state('迟到回调', [A], [quickA]);
+  });
+
+  await scenario('UI-005-6 混合批量只撤新增 B', async (state, check) => {
+    await quick(111);
+    const [owner] = await state('已有A', [A], [quickA]);
+    await bulk();
+    await state('混合批量', [A, B], [['bulk', B], quickA]);
+    await toast.click();
+    const remaining = await state('撤批量', [A], [quickA]);
+    check('保留原操作', remaining.includes(owner), true);
+  });
+  await scenario('UI-005-7 重复快捷不产生虚假撤销', async (state, check) => {
+    await quick(111);
+    const [owner] = await state('首次', [A], [quickA]);
+    await quick(111);
+    check('保留原操作', await state('重复', [A], [quickA]), [owner]);
+    check('重复浮条撤销按钮', await toast.count(), 0);
+  });
+  await scenario('UI-005-8 已删除又手动添加的身份不属于原批量', async (state) => {
+    await bulk();
+    await page.evaluate(key => {
+      window.OB.Store.removeIdentity(key);
+      window.OB.Store.addIdentities([key], '重新手动添加');
+    }, A);
+    await menu();
+    await state('只撤仍属原批量的 B', [A], []);
+  });
+  await scenario('UI-005-9 升级后旧版重叠记录不影响有归属的新记录', async (state) => {
+    await quick(111);
+    await page.evaluate(key => {
+      const saved = window.__gm;
+      const actionKey = 'omniblock:recent-actions:v1';
+      const [fresh] = JSON.parse(saved[actionKey]);
+      // 模拟尚在运行的 0.64.0 留下的另一条批量记录，不带归属信息。
+      const stale = { type: 'bulk', id: 'a_old', at: fresh.at - 1000, addedKeys: [key, 'bili:uid:222'] };
+      saved[actionKey] = JSON.stringify([fresh, stale]);
+      sessionStorage.setItem('syntheticGM', JSON.stringify(saved));
+    }, A);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!window.OB);
+    await page.evaluate(() => {
+      window.OB.recentActions.undoById('a_old');
+      window.OB.Store.setSetting('skipCap', 8); // 下一次本地保存清理已失效的历史
+    });
+    await state('旧版无效记录不能删除 A', [A], [quickA]);
+  });
+  await scenario('UI-005-10 菜单一次跳过已手动删除项', async (state) => {
+    await quick(111, 222);
+    await page.evaluate(key => window.OB.Store.removeIdentity(key), B);
+    await menu();
+    await state('只剩 A 时菜单一步撤销', [], []);
+  });
+  for (const entry of ['菜单', '浮条', '面板']) {
+    await scenario('UI-005-11 ' + entry + '撤销未落盘须提示并保留重试', async (state, check) => {
+      await quick(111);
+      await page.evaluate(() => {
+        const original = window.GM_setValue;
+        window.GM_setValue = (key, value) => {
+          if (key === 'omniblock:data:v1') throw new Error('synthetic write failure');
+          original(key, value);
+        };
+        window.__retry = (usePanel) => {
+          window.GM_setValue = original;
+          if (usePanel) {
+            if (!document.querySelector('#ob-panel')) window.OB.openOptions();
+            const button = document.querySelector('#ob-retry-write');
+            if (!button || button.hidden || button.disabled) return false;
+            button.click();
+            return !window.OB.Store.storageStatus().persist.pendingLocalWrite && button.hidden;
+          }
+          return window.OB.Store.setSetting('skipCap', window.OB.Store.getSetting('skipCap'));
+        };
+      });
+      if (entry === '菜单') await menu();
+      if (entry === '浮条') await toast.click();
+      if (entry === '面板') {
+        await page.evaluate(() => window.OB.openOptions());
+        await page.locator('#ob-recent-actions .ob-recent-undo').first().click();
+      }
+      const pending = await page.evaluate(() => ({
+        warned: /未确认落盘/.test(document.querySelector('#ob-toast')?.textContent || ''),
+        pending: window.OB.Store.storageStatus().persist.pendingLocalWrite,
+        original: Object.keys(JSON.parse(window.__gm['omniblock:data:v1']).persons).length,
+        history: JSON.parse(window.__gm['omniblock:recent-actions:v1']).length,
+      }));
+      check('失败阶段', pending, { warned: true, pending: true, original: 1, history: 1 });
+      check('重试', await page.evaluate(usePanel => window.__retry(usePanel), entry !== '菜单'), true);
+      await state('重试落盘', [], []);
+    });
+  }
+}
+
 (async () => {
   const report = { pass: [], fail: [], console: [], pageErrors: [] };
 
@@ -101,14 +316,20 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   } else report.fail.push('UI-SRC-4 recent-actions 存储键边界不成立');
 
   const browser = await launchChromium({ headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu'] });
-  const page = await browser.newPage();
+  const page = await browser.newPage({ serviceWorkers: 'block' });
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') report.console.push('[' + m.type() + '] ' + m.text()); });
   page.on('pageerror', (e) => report.pageErrors.push(String(e)));
   await page.route('**/*', (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: FIXTURE }));
-  await page.addInitScript({ content: SHIM + '\nwindow.__OB_TEST_HOOKS__="omniblock-test-only";\n' + USERSCRIPT + '\n//# sourceURL=omniblock-ui-settings.cjs' });
+  await page.addInitScript({ content: SHIM + `
+    if (sessionStorage.getItem('syntheticGM')) {
+      window.__gm = JSON.parse(sessionStorage.getItem('syntheticGM'));
+      sessionStorage.removeItem('syntheticGM');
+    }
+    window.__OB_TEST_HOOKS__="omniblock-test-only";
+  ` + USERSCRIPT + '\n//# sourceURL=omniblock-ui-settings.cjs' });
 
-  try {
-    await page.goto('https://www.bilibili.com/video/ui-settings-fixture', { waitUntil: 'domcontentloaded' });
+  async function runSettingsCases() {
+    await page.goto(fixtureUrl, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !!window.OB, null, { timeout: 8000 });
     // 与 quickblock.cjs 相同：新增/初始评论菜单的本地入口由菜单扫描循环注入；
     // 显式唤醒一次并等待 .ob-quick 出现。
@@ -343,12 +564,18 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     if (undoInput.present && undoInput.initial === '10' && undoInput.afterLow === '5' && undoInput.stored === 5) {
       report.pass.push('UI-UNDO-1d 面板撤销窗口输入存在，输入 3 被收敛为 5 并写回设置');
     } else report.fail.push('UI-UNDO-1d 撤销窗口输入异常：' + JSON.stringify(undoInput));
+  }
+
+  try {
+    if (!process.argv.includes('--undo-only')) await runSettingsCases();
   } catch (error) {
     report.fail.push('TEST-RUNNER 异常：' + (error && error.stack || error));
   }
 
+  page.setDefaultTimeout(6000);
+  await runUndoCases(page, report);
   await browser.close();
-  console.log('==== OmniBlock 设置面板信息架构回归（OB-UI-001） ====');
+  console.log('==== OmniBlock 设置与撤销回归（OB-UI-001 / OB-UI-005）v' + LOCAL_VERSION + ' ====');
   console.log('PASS:', report.pass.length);
   for (const item of report.pass) console.log('  PASS', item);
   console.log('FAIL:', report.fail.length);

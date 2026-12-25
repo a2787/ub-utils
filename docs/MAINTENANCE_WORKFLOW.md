@@ -11,7 +11,8 @@ README 段落、源码和测试。执行 `git status --short`，把已有脏改�
 
 先写出本轮范围：受影响的平台、用户可见行为、是否涉及存储/身份/网络/发布、需要的验证等级，以及明确不做的事项。
 需求不清时先给出最合理的范围和风险；只有会改变任务边界、需要新权限或触碰红线时才暂停请求决定。
-在 `PLAN.md` 选择或创建一个 `OB-*` 项，补齐范围、非目标、依赖、验收、证据和下一步；大改动必须先经过用户确认。
+在 `PLAN.md` 选择或创建一个 `OB-*` 项，补齐范围、非目标、依赖、验收、证据和下一步。
+较大改动先说明方案、风险和回滚点。按第 2 节执行已有授权，涉及红线或范围变化时另行确认。
 
 计划状态由 `proposed → approved → in_progress → verified` 组成，验证受阻时转为 `blocked`，暂缓时转为 `deferred`，
 被新决定替代时转为 `superseded`。状态不能跳过证据直接写成 `verified`。
@@ -69,6 +70,8 @@ README 段落、源码和测试。执行 `git status --short`，把已有脏改�
 活动文档使用 UTF-8 字节预算：`AGENTS.md` 16 KiB、知识树 12 KiB、流程 24 KiB、当前状态 24 KiB、
 根维护入口 16 KiB、根 changelog 24 KiB、单版本条目 24 KiB、README 20 KiB、`docs/usage/PLATFORMS.md` 17 KiB、`docs/usage/AI-AND-SYNC.md` 16 KiB。`node test/docs-check.cjs`
 负责自动检查这些边界和入口一致性。
+候选 SHA-256 按 userscript 的 UTF-8 内容计算，仅将 CRLF 转成 LF。单独的 CR、尾空格和文件末尾换行都保留。
+这是跨平台源码比较规则。真实浏览器、下载或工作区的原始文件哈希须注明来源和行尾，历史原值不改。
 活动计划 24 KiB、架构正文 24 KiB、单个 ADR 12 KiB；接近预算时先拆分，不把历史流水账挪进活动文件。
 
 达到预算的处理顺序：
@@ -104,6 +107,9 @@ git diff --check
 | 文档、规则、知识树、计划、架构或版本说明 | `node test/docs-check.cjs` |
 | 代码健康（空 catch / 文件体积 / CSS 体积） | `node test/code-health.cjs` |
 | 通用 UI、存储、设置、Shadow DOM 遍历 | `node test/run.cjs` |
+| 名单、备份、跨页与撤销 | `node test/state.cjs`、`node test/recent-actions.cjs`、`node test/ui-settings.cjs`、`node test/userscript-product.cjs`。扩展桥及空态保护另跑 `node test/degraded-storage.cjs`（生成开发扩展，使用独立目录） |
+| AI 判断、生命周期及同步 | `node test/maintenance-check.cjs --local-only`，其中 `ai-auto-gate` 包含 `ai-lifecycle`。真实模型、设备或服务另行验收 |
+| 维护与发布工具 | `node test/maintenance-gates.cjs`、`node test/release-verification.cjs`，两者用模拟进程验证分支与退出码 |
 | B 站评论、快捷拉黑、批量拉黑或弹幕 | `node test/quickblock.cjs` 和 `node test/real-bilibili-probe.cjs --verify-local`；改动弹幕入口时加 `--verify-danmaku-tool --verify-floating-danmaku` |
 | 微博、知乎、贴吧、X 或抖音适配器 | `node test/adapters.cjs` 和 `node test/real-platform-probe.cjs <platform> --verify-local` |
 | 当前专用 Chrome 登录态读取 | `node test/maintenance-check.cjs --dedicated-only`（自动同步扩展后运行专用探针） |
@@ -117,7 +123,8 @@ git diff --check
 `node test/maintenance-check.cjs` 的平台真站部分使用隔离未登录会话；当前任务若已得到用户对专用 profile 的
 登录态只读授权，使用 `--dedicated-only`，命令会先构建并同步开发扩展，再由同一专用 CDP 读取六平台实际页面。
 需要匿名对照时使用 `--dedicated`，它会额外保留隔离探针结果；两条证据必须分开记录，隔离会话的登录页/验证码
-不再代替专用浏览器结论。真实探针即使被阻断也要运行并记录 `blocked`，不能用夹具通过替代。
+不再代替专用浏览器结论。默认运行真实探针并记录阻断。用户明确暂缓时只运行本地模式，记录
+`blocked`、未验证内容和恢复条件。不要绕开专注限制，不把本地结果升级为线上结论。
 
 ### 维护者验证细节与命令清单（2026-11-23 自 README 拆入）
 
@@ -134,8 +141,16 @@ git diff --check
   代替这一步。用户安装后应先确认右下角齿轮显示当前版本和构建，再做只读页面和触控检查。当前公开版本与
   更新出口状态以 `docs/maintenance/CURRENT.md` 和版本 changelog 为准。
 - CI 矩阵还包含 `ai-auto-gate`、`ai-batch`、`ai-bridge`、`ai-context`、`ai-eval`、`ai-fact-integration`、`ai-retrieval` 这 7 个 2026-11-23 本地 headless 通过的 AI 套件；`gateway-smoke` 需要 Docker Linux 引擎，未运行时记 `blocked`，不加入标准 push。
-- 本地综合回归命令为 `node test/maintenance-check.cjs`；它只执行本地代码、协议、文档和隐私门禁，不等同于
-  平板安装验证，也不会触发平台举报、官方拉黑、关注或发帖；真实页面证据仍须在本轮指定的浏览器会话中单独取得。
+- 纯本地入口为 `node test/maintenance-check.cjs --local-only`。它执行静态、文档、隐私和差异检查，
+  按 `scripts/local-regressions.cjs` 运行 CI 的 34 组，追加撤销、维护和发布三组回归、内容发现夹具及探针分类自检。
+  `run` 与 `quickblock` 使用 `--no-artifacts`。不发现线上目标，不启动专用会话，不同步开发扩展。
+  无参数模式会额外访问 B站、抖音和微博。未知或冲突模式直接退出。
+- 涉及跨版本数据兼容时，另跑 `node test/userscript-upgrade.cjs`。它读取本地 v0.64.0 公开提交，
+  用合成数据核对升级、五个 GM 键和重载后撤销，不访问用户配置。浅克隆若无该提交，应明确记录此项缺口。
+- 独立安装验收使用 `node test/tampermonkey-offline.cjs`。显式指定已解包的 Tampermonkey 程序目录和已安装的
+  Playwright Chromium。用环境变量 `OMNIBLOCK_TM_EXTENSION` 指向 5.5.1 程序文件夹。先加 `--clean` 测首装，再用无参数测升级。
+  只在独立临时配置加载，网络隔离、人工合成页面，不能当作生产网站或日常安装证据。
+- 单文件组织试验用 `node test/userscript-assembly.cjs --isolated`，核对独立目录重组的字节、元数据和声明顺序。
 - 仓库中遗留的 `extension/`、`test/dev-extension.cjs` 和 `dedicated-browser-probe` 只是上一轮 MV3 方向的
   维护/实验产物，当前不属于用户安装路径，也不计入平板验收。它们暂不删除，避免覆盖工作区中尚未单独确认的
   文件；如果未来要保留，只能作为历史兼容夹具维护。
@@ -149,7 +164,8 @@ git diff --check
 可重复运行的检查：
 
 ```powershell
-node test/maintenance-check.cjs    # 静态门禁、完整矩阵、作品级回归和隔离真站探针
+node test/maintenance-check.cjs --local-only  # 纯本地，不访问真实站点
+node test/maintenance-check.cjs    # 包含隔离真站探针
 node test/code-health.cjs          # 代码健康门禁：空 catch / 文件行数 / CSS 体积基线
 node test/userscript-product.cjs      # userscript 390px 触控、AI 直连和账户同步产品回归
 node test/sync.cjs                    # 浏览器/Node 同步协议、合并、CAS、离线回归
@@ -187,7 +203,8 @@ Mimosa 对 `omniblock.user.js` 的静态扫描存在已知按设计告警（user
 
 1. 修改 `omniblock.user.js` 后、提交前，用 MCP `security_scan_start` 跑一次封存深度扫描，并在当轮交接记录结论。
 2. git 门禁再次阻断于已分诊的同族告警时，先补记一次封存扫描证据再重试提交；不得静默绕过钩子，卸载或恢复钩子
-   必须在 `docs/maintenance/CURRENT.md` 留痕（当前恢复命令见 2026-10-27 OB-MAINT-003 条目）。
+   必须在 `docs/maintenance/CURRENT.md` 留痕。原记录见 [OB-MAINT-003 归档](maintenance/plans/2026-10-30-current-dated-archive.md)，
+   其中的工具版本与钩子状态只适用于归档日期。提交前若无 `security_scan_start`，标记 `blocked`，单独保留待验项。
 3. 门禁内置扫描器对约 1MB 单文件可能 ETIMEDOUT（证据：`.mimosa/finding-ledger/v1/events/*` 的
    `scanner_failed…ETIMEDOUT`、`runStatus: inconclusive`）；此时结论如实记 inconclusive/blocked，不得写成通过。
 
@@ -204,6 +221,12 @@ Mimosa 对 `omniblock.user.js` 的静态扫描存在已知按设计告警（user
 4. 创建同 tag 的 GitHub Release，说明中区分三类证据和剩余限制。
 5. 只读核对远端分支、tag、Release URL 和 raw master 版本/构建。
 6. 在 `docs/maintenance/CURRENT.md` 追加发布回写；若需要提交回写，明确说明它不改变功能 tag。
+
+通用发布工具 `node scripts/release.cjs --dry-run` 要求 userscript 已提交，会只读核对 Git 和 GitHub。
+仅在当前轮已获发布授权及人工门禁完成时使用 `--publish --confirm-manual-gates`。工具不代提交。
+冲突参数、目标源码不一致或缺少必跑脚本时停止。发布后并行核对 tag 与 master 实际更新地址，
+各自比较版本、构建和 LF 全文，最多 6 次，每次超时 10 秒，间隔 15 秒。退出码 3 表示已发布但读回仍有缺口。
+先回读分支、tag、Release 与两个地址，再决定后续动作，禁止覆盖既有发布或重复创建。
 
 关闭时报告：改动范围、文件、测试命令与结果、证据标签、限制、版本/提交/tag/Release、工作区状态和下一项最有价值的验证。
 如果存在 `blocked`，报告阻断原因和恢复动作，不发送“全部完成”式模糊结论。

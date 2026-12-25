@@ -284,8 +284,7 @@ function isoDay(offsetDays) {
       { baseline, final: finalDigest });
 
     // ================= Phase C（空态覆盖拒绝：状态 + 数据双校验） =================
-    // 不再依赖 degraded：桥接 ready（状态闸门放行）+ 内存被置为默认空态 +
-    // 磁盘已有 2 个真实身份，正是旧代码用空态覆盖主名单的物理路径。
+    // 桥接 ready 且磁盘已有两个合成身份。拒绝空同步后，内存与后续普通写入均应保留身份。
     async function readStoredPersons() {
       const worker = await getSw();
       return worker.evaluate(async () => {
@@ -294,6 +293,7 @@ function isoDay(offsetDays) {
           const parsed = JSON.parse(raw);
           return {
             persons: Object.keys(parsed.persons || {}).length,
+            skipCap: parsed.settings?.skipCap,
             labels: Object.values(parsed.persons || {}).map((person) => person.label).sort(),
           };
         } catch (error) {
@@ -318,11 +318,12 @@ function isoDay(offsetDays) {
     const c1Result = await c1Page.evaluate(() => {
       const before = Object.keys(window.OB.Store.persons()).length;
       const sync = window.OB.Store.applySyncState({ persons: {}, settings: {} });
+      const retained = Object.keys(window.OB.Store.persons()).length;
       const settingOk = window.OB.Store.setSetting('skipCap', 21);
       const status = window.OB.Store.storageStatus();
       return {
         before,
-        syncPersisted: sync.persisted,
+        retained, syncPersisted: sync.persisted,
         syncError: sync.persistError,
         settingOk,
         refusals: status.persist.emptyOverwriteRefusals,
@@ -331,11 +332,11 @@ function isoDay(offsetDays) {
     });
     await sleep(300);
     const c1Stored = await readStoredPersons();
-    expect('C-1', '内存默认空态 + 磁盘已有 2 身份：sync-merge/setSetting 不得用空态覆盖主名单',
+    expect('C-1', '空同步被拒后，两个身份在内存及后续设置落盘中均保留',
       c1Result.before === 2 && c1Result.syncPersisted === false
       && c1Result.syncError === 'storage-empty-overwrite-refused'
-      && c1Result.settingOk === false && c1Result.refusals >= 2
-      && c1Result.lastError === 'storage-empty-overwrite-refused'
+      && c1Result.retained === 2 && c1Result.settingOk === true && c1Result.refusals === 1
+      && c1Result.lastError === '' && c1Stored.skipCap === 21
       && c1Stored.persons === 2 && c1Stored.labels.join(',') === '合成名单A,合成名单B',
       { c1Result, c1Stored });
     await c1Page.close();

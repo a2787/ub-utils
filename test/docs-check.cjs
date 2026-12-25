@@ -197,7 +197,8 @@ if (!snapshotMatch) {
   if (ancestor.status !== 0) errors.push(`CURRENT 源码快照不是当前 HEAD 的祖先：${snapshotMatch[1]}`);
 }
 
-const sourceHash = crypto.createHash('sha256').update(source).digest('hex');
+// 只统一 Git 检出的 CRLF。单独的 CR、尾行及其他字符仍参与验证。
+const sourceHash = crypto.createHash('sha256').update(source.replace(/\r\n/g, '\n'), 'utf8').digest('hex');
 const documentedHashMatch = current.match(/当前候选源码 SHA-256：`([0-9a-f]{64})`/i);
 if (!documentedHashMatch) errors.push('CURRENT 缺少当前候选源码 SHA-256');
 else if (documentedHashMatch[1].toLowerCase() !== sourceHash) {

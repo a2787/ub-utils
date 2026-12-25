@@ -59,11 +59,320 @@ addSubComment(111, 555, 'Blocked sub-comment');
 const xFixture = `<!doctype html><html><body><div data-testid="cellInnerDiv" id="cell"><article data-testid="tweet"><a role="link" href="/MixedCase">@MixedCase</a></article></div></body></html>`;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// OB-STORE-002。人工合成 GM、身份和地址。统计所有写入尝试，包括写回相同字节。
+function instrumentStore({ main, backup, fault }) {
+  const gm = window.__gm;
+  const get = window.GM_getValue, set = window.GM_setValue;
+  const probe = window.__probe = {
+    writes: [0, 0], throws: 0, failRead: false,
+    bytes: () => [gm[main], gm[backup]],
+    notify(next, previous = gm[main]) {
+      Object.assign(gm, next);
+      this.writes.fill(0);
+      this.before = this.bytes();
+      window.__gmListeners[main](main, previous, gm[main], true);
+    },
+    inject(input) {
+      this.writes.fill(0); // 与 notify 一致，只统计本次注入后的写入，不把正常首份快照算入。
+      if (input.missing) delete gm[main];
+      if ('data' in input) gm[main] = input.data;
+      if ('ring' in input) gm[backup] = input.ring;
+      this.failRead = !!input.failRead;
+      this.before = this.bytes();
+    },
+    unchanged() {
+      return this.bytes().every((value, i) => value === this.before[i] && this.writes[i] === 0);
+    },
+  };
+  probe.inject(fault);
+  window.GM_getValue = (key, fallback) => {
+    if (key === main && probe.failRead) {
+      probe.throws++;
+      throw new Error('synthetic read failure');
+    }
+    return get(key, fallback);
+  };
+  window.GM_setValue = (key, value) => {
+    if (key === main || key === backup) probe.writes[Number(key === backup)]++;
+    return set(key, value);
+  };
+  window.GM_deleteValue = key => window.GM_setValue(key, undefined);
+}
+
+async function storeRecovery(browser, offline, report) {
+  const main = 'omniblock:data:v1', backup = 'omniblock:backup:v1';
+  const persons = { seed: { label: '人工合成', identities: ['x:handle:storeseed'] } };
+  const legacy = { version: 1, persons, settings: { skipCap: 6 }, snapshotId: 'legacy', revision: 1 };
+  const future = { ...legacy, schema: 999, snapshotId: 'future' };
+  const ring = (snapshots, schema = 1) => JSON.stringify({ schema, snapshots });
+  const check = (name, result) => {
+    const failures = Object.keys(result).filter(k => result[k] !== true);
+    if (failures.length) report.fail.push('STORE ' + name + ' ' + failures.join(','));
+    else report.pass.push('STORE ' + name);
+  };
+  async function run(fault, action, args) {
+    const page = await browser.newPage(offline);
+    try {
+      page.on('pageerror', e => report.pageErrors.push(String(e)));
+      await page.route('**/*', route => route.request().resourceType() === 'document'
+        ? route.fulfill({ contentType: 'text/html', body: '<!doctype html><body></body>' })
+        : route.abort());
+      const setup = '(' + instrumentStore.toString() + ')(' + JSON.stringify({ main, backup, fault }) + ');';
+      await page.addInitScript({ content: shim(persons) + setup + '\nwindow.__OB_TEST_HOOKS__="omniblock-test-only";\n' + userscript });
+      await page.goto('https://x.com/ob-synthetic-store', { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => window.OB?.Store && window.__gmListeners['omniblock:data:v1'], null, { timeout: 5000 });
+      return await page.evaluate(action, args);
+    } finally {
+      await page.close();
+    }
+  }
+
+  for (const external of [false, true]) {
+    const phase = external ? '通知' : '启动';
+    const cases = [
+      ['正常', { data: JSON.stringify(legacy) }, 'ok'],
+      ...(!external ? [['首次缺键', { missing: true }, 'ok']] : []),
+      ['读取异常', { failRead: true }, 'bad'],
+      ['非法 JSON', { data: '  {"persons": ' }, 'bad'],
+      ['非法根值', { data: '[]' }, 'bad'],
+      ['非法名单', { data: '{"version":1,"persons":[]}' }, 'bad'],
+      ['空字符串', { data: '' }, 'bad'],
+      ['非法空值', { data: null }, 'bad'],
+      ['损坏人物', { data: '{"persons":{"p_invalid":{"identities":[]}}}' }, 'bad'],
+      ['未知主键版本', { data: JSON.stringify({ ...legacy, version: 999 }) }, 'bad'],
+      ['未知备份格式', { ring: JSON.stringify({ format: 'future', snapshots: [legacy] }) }, 'protected'],
+      ['空备份字符串', { ring: '' }, 'protected'],
+      ['损坏备份', { ring: '{' }, 'protected'],
+      ['未知外层', { ring: ring([legacy], 999) }, 'protected'],
+      ['未知记录', { ring: ring([future]) }, 'protected'],
+      ['混合记录', { ring: ring([legacy, future]) }, 'protected'],
+      ['旧格式', { ring: JSON.stringify([legacy]) }, 'ok'],
+      ['空环', { ring: ring([]) }, 'ok'],
+    ];
+    for (const [name, fault, kind] of cases) {
+      const result = await run(external ? {} : fault, ({ external, fault, kind }) => {
+        const p = window.__probe, store = window.OB.Store;
+        if (external) {
+          const previous = p.bytes()[0];
+          p.inject(fault);
+          p.notify({}, previous);
+        }
+        const status = store.storageStatus();
+        const backupStatus = store.backupStatus();
+        const untouched = p.unchanged();
+        p.failRead = false;
+        const saved = store.setSetting('skipCap', 7);
+        const [data, raw] = p.bytes();
+        if (kind === 'bad') return {
+          injected: !fault.failRead || p.throws > 0,
+          untouched, refused: saved === false, preserved: p.unchanged(),
+          diagnostic: !!(status.persist.lastError || status.readError || store.storageStatus().persist.lastError),
+        };
+        const state = JSON.parse(data);
+        const controls = {
+          saved: saved === true && state.settings.skipCap === 7 && p.writes[0] > 0,
+          persons: fault.missing ? !Object.keys(state.persons).length
+            : Object.values(state.persons).some(person => person.identities.includes('x:handle:storeseed')),
+        };
+        if (kind === 'protected') return {
+          ...controls, preserved: raw === fault.ring && p.writes[1] === 0,
+          diagnostic: !!(backupStatus.corrupted || backupStatus.error || backupStatus.incompatible),
+        };
+        const snapshots = JSON.parse(raw).snapshots;
+        return {
+          ...controls, rotated: p.writes[1] > 0 && snapshots[0]?.settings.skipCap === 7,
+          previous: snapshots.some(s => s.settings.skipCap === 6),
+          legacy: !fault.ring?.startsWith('[') || snapshots.some(s => s.snapshotId === 'legacy'),
+        };
+      }, { external, fault, kind });
+      check(phase + name, result);
+    }
+  }
+
+  // 人工合成旧导出，固定人物 ID 和时间，避免读取时重新生成 ID 影响快照比较。
+  const current = { version: 1, revision: 2, settings: { skipCap: 6 },
+    persons: { p_seed: { createdAt: 2, identities: ['x:handle:storeseed'] } } };
+  const previous = { version: 1, revision: 1, settings: { skipCap: 5 },
+    persons: { p_prior: { createdAt: 1, identities: ['x:handle:storeprior'] } } };
+  check('主键缺失但有非空备份', await run({
+    missing: true, ring: ring([{ ...current, schema: 1, snapshotId: 'saved' }]),
+  }, () => {
+    const store = window.OB.Store, p = window.__probe;
+    const backup = store.backupStatus();
+    const initialized = p.unchanged();
+    const blocked = store.syncCheckpoint() === null;
+    const refused = store.setSetting('skipCap', 7) === false;
+    return { readable: backup.count === 1 && !backup.corrupted, initialized, blocked, refused,
+      preserved: p.unchanged() };
+  }));
+
+  check('主键缺失时面板可显式恢复仅有的快照', await run({ missing: true, ring: ring([current]) }, async () => {
+    const store = window.OB.Store, p = window.__probe;
+    window.OB.openOptions();
+    const btn = document.querySelector('#ob-restore-backup');
+    const visible = !!btn && !btn.disabled && btn.textContent.includes('非空');
+    btn?.click();
+    const confirm = document.querySelector('#ob-modal .ob-modal-ok');
+    const untouched = p.unchanged();
+    confirm?.click();
+    await new Promise(resolve => setTimeout(resolve, 50));
+    return { visible, prompted: !!confirm, untouched, recovered: store.syncCheckpoint() !== null
+      && store.allIdentities().has('x:handle:storeseed') && JSON.parse(p.bytes()[0] || '{}').settings?.skipCap === 6 };
+  }));
+  check('主键缺失时仅可确认导入有效非空备份', await run({ missing: true, ring: ring([previous]) }, source => {
+    const store = window.OB.Store, p = window.__probe;
+    const attempt = (input, confirm) => {
+      try { return store.importJSON(JSON.stringify(input), { recoverMissing: confirm }).persisted === true; }
+      catch (_) { return false; }
+    };
+    const protectedBefore = !attempt(source, false) && !attempt({ persons: {} }, true)
+      && !attempt({ ...source, version: 99 }, true) && p.unchanged() && store.allIdentities().size === 0;
+    const recovered = attempt(source, true);
+    return { protectedBefore, recovered, valid: store.syncCheckpoint() !== null
+      && JSON.parse(p.bytes()[0] || '{}').persons?.p_seed?.identities[0] === 'x:handle:storeseed' };
+  }, current));
+  check('缺失主键在确认期间被其他页面恢复', await run({ missing: true, ring: ring([current]) }, other => {
+    const store = window.OB.Store, p = window.__probe;
+    p.inject({ data: JSON.stringify(other) });
+    let blocked = false;
+    try { store.restorePreviousBackup(); } catch (_) { blocked = true; }
+    return { blocked, unchanged: p.unchanged() };
+  }, previous));
+
+  check('同步空态拒写后继续添加', await run({ data: JSON.stringify(current) }, () => {
+    const store = window.OB.Store, p = window.__probe;
+    const before = p.bytes(), writes = p.writes.slice();
+    const result = store.applySyncState({ version: 1, persons: {}, settings: { skipCap: 6 } });
+    const unchanged = p.bytes().every((v, i) => v === before[i] && p.writes[i] === writes[i]);
+    const retained = store.allIdentities().has('x:handle:storeseed');
+    const added = store.addIdentities(['x:handle:storepeer'], '人工合成 B');
+    const ids = Object.values(JSON.parse(p.bytes()[0]).persons).flatMap(person => person.identities);
+    return { refused: result.persisted === false, unchanged, retained, added: added.persisted === true,
+      both: ids.includes('x:handle:storeseed') && ids.includes('x:handle:storepeer') };
+  }));
+
+  check('无 snapshotId 的旧快照恢复上一份', await run({
+    data: JSON.stringify(current), ring: JSON.stringify([current, previous]),
+  }, () => {
+    const store = window.OB.Store, p = window.__probe;
+    const status = store.backupStatus();
+    const readable = status.count === 2 && !status.corrupted;
+    let result;
+    try { result = store.restorePreviousBackup(); }
+    catch (error) {
+      if (error.message !== '找不到本地快照') throw error;
+      return { readable, '找不到本地快照': false };
+    }
+    const state = JSON.parse(p.bytes()[0]);
+    const ids = Object.values(state.persons).flatMap(person => person.identities);
+    return { readable, saved: result.persisted === true && p.writes[0] > 0,
+      memory: store.allIdentities().has('x:handle:storeprior') && !store.allIdentities().has('x:handle:storeseed'),
+      previous: ids.length === 1 && ids[0] === 'x:handle:storeprior' && state.settings.skipCap === 5 };
+  }));
+
+  check('无冲突同值重试', await run({}, () => {
+    const store = window.OB.Store;
+    window.__gmFailWrites = true;
+    const failed = store.setSetting('skipCap', 7) === false;
+    window.__gmFailWrites = false;
+    const saved = store.setSetting('skipCap', 7);
+    const pending = store.storageStatus().persist.pendingLocalWrite;
+    const cap = JSON.parse(window.__probe.bytes()[0]).settings.skipCap;
+    return { failed, retried: saved === true && !pending && cap === 7 };
+  }));
+
+  // B 在独立页面提交，再把两个键一起送入 A 注册的 GM 通知，避免共享真实存储。
+  const remote = await run({}, () => {
+    const added = window.OB.Store.addIdentities(['x:handle:storepeer'], '人工合成 B');
+    if (!added.persisted) throw new Error('B synthetic write failed');
+    return window.__probe.bytes();
+  });
+  // B 已落盘但通知滞后，A 的普通保存同样不能直接覆盖 B。合成通知故意不发送。
+  for (const conflict of [false, true]) check('撤销最后一人重试保护 ' + (conflict ? '跨页' : '内容变化'), await run({}, next => {
+    const store = window.OB.Store, p = window.__probe;
+    window.__gmFailWrites = true;
+    const removed = store.removeIdentity('x:handle:storeseed');
+    window.__gmFailWrites = false;
+    const pending = store.storageStatus().persist.pendingLocalWrite;
+    if (next) p.inject({ data: next[0], ring: next[1] });
+    else {
+      p.inject({});
+      store.setSetting('skipCap', 12);
+    }
+    const refused = typeof store.retryPendingWrite === 'function' && !store.retryPendingWrite();
+    return { removed, pending, refused, untouched: p.unchanged() };
+  }, conflict ? remote : null));
+
+  check('未收到通知时的跨页变更', await run({}, next => {
+    const p = window.__probe;
+    p.inject({ data: next[0], ring: next[1] });
+    const saved = window.OB.Store.setSetting('skipCap', 9);
+    return { refused: !saved, preserved: p.unchanged(), conflict: window.OB.Store.storageStatus().persist.externalConflict };
+  }, remote));
+  // 保留 G0 原来的待写身份对照，同时检查下一次添加不能悄悄抹掉 B。
+  check('待写身份与外部新增', await run({}, next => {
+    const { Store: store, Index: index } = window.OB;
+    window.__gmFailWrites = true;
+    const failed = store.addIdentities(['x:handle:persistfailure'], '人工合成 A');
+    window.__gmFailWrites = false;
+    window.__probe.notify(next);
+    const pending = index.isBlocked('x:handle:persistfailure') && !index.isBlocked('x:handle:storepeer')
+      && store.storageStatus().persist.externalConflict;
+    const retry = store.addIdentities(['x:handle:persistrecovery'], '人工合成重试');
+    const state = JSON.parse(window.__probe.bytes()[0]);
+    const ids = Object.values(state.persons).flatMap(person => person.identities);
+    return {
+      failed: failed.persisted === false, pending,
+      preserved: ids.includes('x:handle:storeseed') && ids.includes('x:handle:storepeer'),
+      honest: retry.persisted === true
+        ? ids.includes('x:handle:persistrecovery') && ids.includes('x:handle:persistfailure')
+        : retry.persisted === false && window.__probe.unchanged(),
+    };
+  }, { [main]: remote[0], [backup]: remote[1] }));
+  for (const conflict of [false, true]) {
+    const result = await run({}, ({ conflict, next }) => {
+      const store = window.OB.Store, p = window.__probe;
+      const peer = () => window.OB.Index.isBlocked('x:handle:storepeer');
+      const checks = {};
+      if (conflict) {
+        window.__gmFailWrites = true;
+        checks.failed = store.setSetting('skipCap', 7) === false && store.storageStatus().persist.pendingLocalWrite;
+        window.__gmFailWrites = false;
+      }
+      p.notify(next);
+      const status = store.storageStatus().persist;
+      checks.notification = conflict
+        ? status.externalConflict && status.externalConflicts >= 1 && status.pendingLocalWrite && !peer() && store.getSetting('skipCap') === 7
+        : peer();
+      for (const cap of [7, 8]) {
+        const ok = store.setSetting('skipCap', cap);
+        const state = JSON.parse(p.bytes()[0]);
+        const after = store.storageStatus().persist;
+        const ids = Object.values(state.persons).flatMap(person => person.identities);
+        checks['identities' + cap] = ids.includes('x:handle:storeseed') && ids.includes('x:handle:storepeer');
+        checks['result' + cap] = ok === true
+          ? state.settings.skipCap === cap && !after.pendingLocalWrite && !after.externalConflict && peer()
+          : conflict && ok === false && p.unchanged();
+      }
+      return { checks, bytes: p.bytes() };
+    }, { conflict, next: { [main]: remote[0], [backup]: remote[1] } });
+    check(conflict ? '待写冲突与同值重试' : '正常跨页写入', result.checks);
+    if (conflict) check('重新加载后保存', await run({ data: result.bytes[0], ring: result.bytes[1] }, () => {
+      const saved = window.OB.Store.setSetting('skipCap', 9);
+      const state = JSON.parse(window.__probe.bytes()[0]);
+      const ids = Object.values(state.persons).flatMap(person => person.identities);
+      return { saved: saved === true && state.settings.skipCap === 9,
+        preserved: ids.includes('x:handle:storeseed') && ids.includes('x:handle:storepeer') };
+    }));
+  }
+}
+
 (async () => {
   const report = { pass: [], fail: [], errors: [], pageErrors: [] };
   const browser = await launchChromium({ headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu'] });
   try {
-    const bili = await browser.newPage();
+    const offline = { offline: true, serviceWorkers: 'block' };
+    const bili = await browser.newPage(offline);
     bili.on('pageerror', (error) => report.pageErrors.push(String(error)));
     await bili.route('**/*', (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: biliFixture }));
     await bili.addInitScript({ content: shim({ p_bob:{ label:'Bob', note:'', createdAt:0, hits:0, identities:['bili:uid:222'] }, p_late:{ label:'Late', note:'', createdAt:0, hits:0, identities:['bili:uid:333'] }, p_sub:{ label:'Sub', note:'', createdAt:0, hits:0, identities:['bili:uid:555'] } }) + '\n' + '\nwindow.__OB_TEST_HOOKS__="omniblock-test-only";\n' + userscript });
@@ -133,7 +442,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     else report.fail.push('STATE-C 状态切换不可逆：' + JSON.stringify(transitions));
     await bili.close();
 
-    const toggles = await browser.newPage();
+    const toggles = await browser.newPage(offline);
     toggles.on('pageerror', (error) => report.pageErrors.push(String(error)));
     await toggles.route('**/*', (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: biliFixture }));
     await toggles.addInitScript({ content: shim({}, { showQuickBlock:false, showBulkBlock:false }) + '\n' + '\nwindow.__OB_TEST_HOOKS__="omniblock-test-only";\n' + userscript });
@@ -161,7 +470,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     else report.fail.push('STATE-D 入口开关生命周期错误：' + JSON.stringify(toggleState));
     await toggles.close();
 
-    const x = await browser.newPage();
+    const x = await browser.newPage(offline);
     x.on('pageerror', (error) => report.pageErrors.push(String(error)));
     await x.route('**/*', (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: xFixture }));
     await x.addInitScript({ content: shim({ p_x:{ label:'Mixed', note:'', createdAt:0, hits:0, identities:['x:handle:mixedcase'] } }, { hideMode:'collapse' }) + '\n' + '\nwindow.__OB_TEST_HOOKS__="omniblock-test-only";\n' + userscript });
@@ -215,12 +524,8 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       const failed = store.addIdentities(['x:handle:persistfailure'], '写入失败人工合成');
       const afterFailure = store.storageStatus();
       const failedInMemory = window.OB.Index.isBlocked('x:handle:persistfailure');
-      const externalRaw = JSON.stringify({ version:1, persons:{ external:{ label:'外部覆盖', identities:['x:handle:external-only'] } }, settings:{ enabled:true } });
-      window.__gm['omniblock:data:v1'] = externalRaw;
-      if (window.__gmListeners['omniblock:data:v1']) window.__gmListeners['omniblock:data:v1'](true, externalRaw, window.__gm['omniblock:data:v1']);
-      const afterConflict = store.storageStatus();
-      const preservedAfterExternal = window.OB.Index.isBlocked('x:handle:persistfailure')
-        && !window.OB.Index.isBlocked('x:handle:external-only');
+      // 无外部冲突时仍应正常重试。冲突另测，不能要求下一次操作强制覆盖外部名单。
+      const sinkSuppressed = sinkSnapshots.length === 0;
       window.__gmFailWrites = false;
       const recovered = store.addIdentities(['x:handle:persistrecovery'], '写入恢复人工合成');
       const afterRecovery = store.storageStatus();
@@ -231,9 +536,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         failedInMemory,
         failureCountIncreased: afterFailure.persist.failures > before.failures,
         lastFailed: afterFailure.persist.lastOk === false && afterFailure.persist.lastError === 'main-storage-write-failed',
-        externalConflict: afterConflict.persist.externalConflict === true && afterConflict.persist.externalConflicts >= 1,
-        preservedAfterExternal,
-        sinkSuppressed: sinkSnapshots.length === 1,
+        sinkSuppressed: sinkSuppressed && sinkSnapshots.length === 1,
         recoveredPersisted: recovered && recovered.persisted === true,
         lastRecovered: afterRecovery.persist.lastOk === true && afterRecovery.persist.lastError === ''
           && afterRecovery.persist.externalConflict === false && afterRecovery.persist.pendingLocalWrite === false,
@@ -241,7 +544,6 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     });
     if (persistFailure.failedPersisted && persistFailure.failedPersistError === 'main-storage-write-failed'
       && persistFailure.failedInMemory && persistFailure.failureCountIncreased && persistFailure.lastFailed
-      && persistFailure.externalConflict && persistFailure.preservedAfterExternal
       && persistFailure.sinkSuppressed && persistFailure.recoveredPersisted && persistFailure.lastRecovered) {
       report.pass.push('STATE-G0 主名单写入失败可见且不触发伪成功备份，恢复写入后状态正常');
     } else report.fail.push('STATE-G0 主名单写入失败语义错误：' + JSON.stringify(persistFailure));
@@ -337,6 +639,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       report.pass.push('STATE-G 本地快照环有界、恢复/关闭开关可逆，导出兼容且 provider 注册边界稳定');
     } else report.fail.push('STATE-G 本地备份边界错误：' + JSON.stringify(backup));
     await x.close();
+    await storeRecovery(browser, offline, report);
   } catch (error) {
     report.errors.push(String(error && error.stack || error));
   }

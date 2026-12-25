@@ -109,7 +109,8 @@ const FIXTURE_ONLY = `<!doctype html><html><head><meta charset="utf-8"><title>AI
 </div>
 </body></html>`;
 
-(async () => {
+module.exports = { SHIM, FIXTURE, FIXTURE_CAP, USERSCRIPT };
+if (require.main === module) (async () => {
   const report = { pass: [], fail: [], console: [], pageErrors: [] };
   const browser = await launchChromium({ headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu'] });
   const page = await browser.newPage();
@@ -399,4 +400,6 @@ const FIXTURE_ONLY = `<!doctype html><html><head><meta charset="utf-8"><title>AI
   for (const item of report.fail) console.log('  FAIL', item);
   console.log('ERRORS:', JSON.stringify({ pageErrors: report.pageErrors, console: report.console }));
   if (report.fail.length || report.pageErrors.length || report.console.length) process.exitCode = 1;
-})();
+  // 复用人工合成夹具，先关闭本浏览器再执行生命周期回归。
+  await require('./ai-lifecycle.cjs').main(module.exports);
+})().catch(error => { console.error(error); process.exitCode = 1; });

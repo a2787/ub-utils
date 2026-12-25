@@ -1,0 +1,124 @@
+/* OB-STORE-002 / OB-UI-005 | structure regression
+ * 人工合成 GM 和空白文档。只读本地 v0.64.0 公开提交，不 fetch、不连接用户会话、不使用真实名单。
+ * 运行 node test/userscript-upgrade.cjs，需本地已包含该 Git 对象。
+ */
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
+const { ROOT, launchChromium } = require('./runtime.cjs');
+
+const base = 'b9a7e3ed61bf3726c52c6ce164c5b3b89b18354a';
+const released = execFileSync('git', ['show', base + ':omniblock.user.js'], {
+  cwd: ROOT, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024, env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
+});
+assert.equal(createHash('sha256').update(released).digest('hex'),
+  '45751d9a0e30777af6a0db484eefab7792c01035a0b1d83e7f460aaf602063b8');
+const candidate = fs.readFileSync(path.join(ROOT, 'omniblock.user.js'), 'utf8');
+const scenario = 'https://www.bilibili.com/video/upgrade-fixture';
+const main = 'omniblock:data:v1', backup = 'omniblock:backup:v1', history = 'omniblock:recent-actions:v1';
+const profile = 'omniblock:ai-prompt-profile:v1', feedback = 'omniblock:ai-feedback:v1';
+
+function installGM(values, version, localChanges) {
+  window.__gm = values;
+  window.__OB_TEST_HOOKS__ = 'omniblock-test-only';
+  window.GM_info = { script: { version } };
+  window.GM_getValue = (key, fallback) => Object.hasOwn(values, key) ? values[key] : fallback;
+  const handlers = new Map();
+  window.GM_setValue = (key, value) => {
+    const before = values[key];
+    values[key] = value;
+    // TM 5.5.1 首次写入会在本页同步触发 remote=false 回调。
+    if (localChanges && before !== value) {
+      for (const cb of handlers.get(key) || []) cb(key, before, value, false);
+    }
+  };
+  window.GM_deleteValue = key => { delete values[key]; };
+  window.GM_addStyle = window.GM_registerMenuCommand = () => {};
+  window.GM_addValueChangeListener = (key, cb) => {
+    if (!handlers.has(key)) handlers.set(key, []);
+    return handlers.get(key).push(cb);
+  };
+  window.GM_xmlhttpRequest = window.GM_openInTab = () => { window.__networkAttempt = true; };
+}
+
+async function mainTest() {
+  const browser = await launchChromium({ headless: true, args: ['--disable-background-networking', '--disable-gpu'] });
+  const errors = [];
+  async function load(script, values, localChanges = false) {
+    const page = await browser.newPage({ serviceWorkers: 'block' });
+    page.on('pageerror', error => errors.push(error.name));
+    await page.route('**/*', route => route.request().url() === scenario
+      ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><body></body>' })
+      : route.abort());
+    const version = script.match(/@version\s+([\d.]+)/)[1];
+    await page.addInitScript({ content: '(' + installGM.toString() + ')(' + JSON.stringify(values)
+      + ',' + JSON.stringify(version) + ',' + localChanges + ');\n' + script });
+    await page.goto(scenario, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(v => window.OB?.runtime?.version === v, version, { timeout: 6000 });
+    return page;
+  }
+  async function close(page) {
+    assert.equal(await page.evaluate(() => !!window.__networkAttempt), false);
+    await page.close();
+  }
+  try {
+    const clean = await load(candidate, {}, true);
+    assert.deepEqual(await clean.evaluate(([p, f]) => [
+      !!__gm[p], !!__gm[f], !!OB.ai.prompt.getPersonalization(), !!document.getElementById('ob-gear'),
+    ], [profile, feedback]), [true, true, true, true], '首次写入本页通知不能使启动中的提示词状态失效');
+    await close(clean);
+    const old = await load(released, {});
+    const before = await old.evaluate(() => {
+      const { Store, recentActions, ai } = window.OB;
+      Store.setSetting('localBackupEnabled', true);
+      Store.setSetting('skipCap', 14);
+      const added = Store.addIdentities(['bili:uid:111'], '人工合成用户', '人工备注');
+      recentActions.record({ type: 'quick', addedKeys: added.addedKeys });
+      ai.prompt.updateProfile({ blockCriteria: ['人工合成规则'] });
+      ai.prompt.record({ platform: 'bilibili', kind: 'comment', text: '合成反馈', label: 'unknown', source: 'review_closed' });
+      return window.__gm;
+    });
+    assert.equal(JSON.parse(before[history]).length, 1);
+    assert.equal(JSON.parse(before[history])[0].owners, undefined);
+    assert.equal(JSON.parse(before[feedback]).events.length, 1);
+    assert.ok(JSON.parse(before[backup]).snapshots.length >= 2);
+    await close(old);
+
+    const updated = await load(candidate, before);
+    const upgraded = await updated.evaluate(() => {
+      const { Store, recentActions, ai } = window.OB;
+      const undone = recentActions.undoLast().ok;
+      const person = Object.values(Store.persons())[0];
+      return { undone, ids: person.identities, note: person.note, skip: Store.getSetting('skipCap'),
+        criteria: ai.prompt.getProfile().blockCriteria, feedback: ai.prompt.status().unknown,
+        healthy: !Store.hasUnconfirmedWrites(), values: window.__gm };
+    });
+    const { values, ...summary } = upgraded;
+    assert.deepEqual(summary, { undone: false, ids: ['bili:uid:111'], note: '人工备注', skip: 14,
+      criteria: ['人工合成规则'], feedback: 1, healthy: true });
+    for (const key of [main, backup, profile, feedback, history]) {
+      assert.ok(before[key] && values[key] === before[key], key + ' 首次加载后发生变化');
+    }
+    const saved = await updated.evaluate(() => {
+      const added = window.OB.Store.addIdentities(['bili:uid:222'], '第二人');
+      window.OB.recentActions.record({ type: 'quick', addedKeys: added.addedKeys });
+      return window.__gm;
+    });
+    await close(updated);
+    const reloaded = await load(candidate, saved);
+    const after = await reloaded.evaluate(() => {
+      const { Store, recentActions } = window.OB;
+      const removed = recentActions.undoLast().removed;
+      return { removed, ids: [...Store.allIdentities()], recent: recentActions.list().length,
+        backups: Store.backupStatus().count };
+    });
+    assert.deepEqual(after, { removed: 1, ids: ['bili:uid:111'], recent: 0, backups: 5 });
+    await close(reloaded);
+    assert.deepEqual(errors, []);
+    console.log('structure regression: v0.64.0 -> candidate -> reload, 5 unchanged GM values, exact undo, 5 snapshots');
+  } finally { await browser.close(); }
+}
+mainTest().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1,18 +1,68 @@
 # OmniBlock 当前维护状态
 
-更新时间：2026-11-23
-状态来源：v0.64.0（Personal 2.0 一键屏蔽与诊断收口）为最近公开发布版本；v0.63.4（三项可发现性改进）为上一公开发布版本；v0.60.0~v0.63.0 已于 2026-10-28 同轮公开发布。东京独立同步服务已部署并取得 HTTPS health 证据；平板线 2026-09-12 起封存待重启，维护重心回到电脑。历史见 [HISTORY_INDEX.md](HISTORY_INDEX.md)。
+更新时间：2026-12-26
 
 ## 当前版本
 
-- 当前 userscript：`0.64.0`（已公开发布）
-- 构建：`0.64.0-personal-oneclick`
-- 当前公开版本：`0.64.0`（最近公开发布），tag 提交 `b9a7e3ed61bf3726c52c6ce164c5b3b89b18354a`
-- 最近验证的源码快照：`b9a7e3ed61bf3726c52c6ce164c5b3b89b18354a`（`v0.64.0` tag 提交；userscript 与功能提交 `e93ef9a` 相同）
-- 当前候选源码 SHA-256：`d76c8a24c515cba52fa08fca0354e3fa01a240c4d05f6cc66aec55d37939ac6a`（当前工作区 userscript 快照，2026-11-23 核对一致）
-- 2026-11-23 Personal 2.0 Phase 1-5 已发布：快捷/作者入口直提、QB-NC-1/2/3、`bili:dmhash` 确认守护、Health 诊断卡、日志 7 天/5 千条/2 MiB、坏备份不覆盖、撤销上一次、设置 IA、更新终态可见、README/docs 拆分、CI/code-health、通用 release 脚本、删除旧抖音管理器 open 死代码；见 PLAN.md OB-UI-004/OB-MAINT-005。真实站点复核：B站主/子评论与整楼直提隐藏撤销、微博回复行直提隐藏撤销、专用 Chrome B站/微博/抖音入口读取与 bridge ready；知乎无可测条目、贴吧/X CDP attach/create 超时、微博顶层 spacer 当页缺失，按 `blocked`/`failed` 记录；`gateway-smoke` 因 Docker 未运行记 `blocked`。
-- 发布状态：0.64.0 已 tag/Release/push，tag 路径 raw 已核验（第 1 次）；0.63.4 为上一公开版本。未执行平台写入。
-- 当前公开 tag/Release：[v0.64.0](https://github.com/a2787/ub-utils/releases/tag/v0.64.0)。
+- 当前 userscript 为 `0.64.1`，构建 `0.64.1-storage-undo`，仅工作区候选。接手前工作区干净，本轮已有未提交修改及新增文件。
+- 当前公开版本为 [v0.64.0](https://github.com/a2787/ub-utils/releases/tag/v0.64.0)，构建 `0.64.0-personal-oneclick`。本轮未安装、提交、推送、打 tag、创建 Release 或部署。
+- 最近验证的源码快照：`b9a7e3ed61bf3726c52c6ce164c5b3b89b18354a`（`v0.64.0` 公开 tag 指向的已提交源码，与功能提交 `e93ef9a` 相同）
+- 当前候选源码 SHA-256：`d836ba073313ec01f614f90c7d0e0dc1f5b51f58553cc54556b140cd37c126d9`（UTF-8，仅将 CRLF 归一为 LF，保留末尾换行）
+- 维护主线是桌面 Tampermonkey `omniblock.user.js`。本轮范围、兼容性和恢复操作见 [v0.64.1](../changelog/v0.64.1.md)，下一步见 [PLAN](PLAN.md)。
+
+## 2026-12-26 v0.64.1 交付前复核
+
+- 本轮已获既定路线的交付授权。仅做桌面交付。OB-VERIFY-001 继续暂缓，不调用平台服务，不在日常配置安装。
+- `structure regression` 独立 Chromium、Tampermonkey 5.5.1、网络隔离及合成评论。运行
+  `node test/tampermonkey-offline.cjs --clean` 和无参数场景。旧版空配置复现一次本页通知导致的
+  `personalization` 初始化异常，重载后建立合成名单。候选首装无异常，升级保留原身份，旧历史不能误删。
+  A 页新增、B 页撤销、A 页恢复上一快照成功。另以一次写入异常注入，B 页核实原值仍在，重试后刷新核对 3 条。
+  `node test/userscript-upgrade.cjs` 补充同步本页通知回归，五键回放仍通过。真实存储配额与生产页面未测。
+- `structure regression` OB-MAINT-007 用 `node test/userscript-assembly.cjs --isolated` 在独立目录拆出 AIContext
+  再原位拼合，原始 1,238,792 字节及 LF、头部、闭包顺序一致，9 个负例均被拦截。重组物运行 run 22、state 58、
+  ai-lifecycle、ai-context、code-health 均通过。Store 首次读入和跨页订阅、RecentActions 的持久化与页内撤销回调、
+  AI.start 的路由/设置监听和取消仍归各闭包，纯语境转换无需 DOM。实验未证明双份源码可降低维护成本，保留单文件。
+- `blocked` 通过已安装的本地 Mimosa MCP 复核，旧会话入口缺失已解决。封存扫描
+  `scan-2026-12-25T16-43-41.001Z-0c6a87403893`，三份归档摘要及 seal
+  `3d5d4e8d7adec1c2bc867ded990436644df84231039c1d73d5afa7fb61c2cbb5` 已核对。依赖 1 个，离线库无命中。
+  38 条静态提示（14 高、24 中）均落在脚本。复核固定或显式配置的请求目标、内存数组排序、静态模板与
+  textContent、测试替身、参数化查询，属于已分诊类别。动态调用图覆盖不全，扫描结论仍为 `inconclusive`。
+  未调整策略、Git 钩子或 CI。未把扫描结果视为无风险证明。
+
+## 2026-12-26 v0.64.1 最终回归与升级兼容
+
+- `structure regression` 菜单、浮条和设置面板撤销最后一个人时，模拟主键写入失败，三处均提示未确认落盘。
+  原存储不变时可在「备份与同步」重试保存。原操作内容改变或其他标签页已写入时，拒绝重试写空。
+  `node test/state.cjs` 58 项和 `node test/ui-settings.cjs --undo-only` 17 项通过。
+- `structure regression` `node test/userscript-upgrade.cjs` 从本地公开提交读取 v0.64.0，在隔离浏览器生成合成数据。
+  候选首次加载后名单及设置、快照、提示词、反馈、撤销历史五个 GM 值逐字节一致。旧历史无删除权。
+  新版添加后重载，只撤回新身份，仍有 5 份快照。未使用真实用户环境。
+- `structure regression` 最终候选执行 `node test/maintenance-check.cjs --local-only`，55 步通过，内含 37 组本地回归
+  （34 组共用基线及 3 组补充检查）。其中状态 58 项、设置界面 29 项（含上述撤销专项）、快捷屏蔽 44 项、
+  适配器 28 项、性能 8 项。另在独立副本运行 `node test/degraded-storage.cjs`，扩展桥与存储降级 15 项通过。
+- `structure regression` 脚本 23,077/23,500 行、CSS 116,407/120,000 字符、空 catch 113/114。
+  脚本安装头只变更版本号。见[五项计划收尾](plans/2026-12-26-plan-closure.md)，维护成本评估独立列入 OB-MAINT-007。
+- `blocked` 逐站验证按用户要求暂缓，未在实际安装环境验证候选，也未取得本轮公开发布授权或新版本远端 CI 结果。
+  下次按 [OB-REL-003](PLAN.md#活动项) 用隔离环境的合成名单核对跨页通知、旧记录和最后一人撤销，再核对交付链。
+  逐站补验、真实模型和双设备合并各自保留原有限制。
+- `blocked` 当前会话未提供 Mimosa 的 `security_scan_start`，本轮未做提交前封存扫描，未修改钩子。提交前从[维护流程 §5](../MAINTENANCE_WORKFLOW.md#5-验证矩阵)恢复该项。
+
+## 2026-12-25 v0.64.1 桌面维护接手与本地修复
+
+**接手核对**
+
+- 对照历史需求、提交、Release 和实际更新地址。远端 master、当前 HEAD 同为 `a775fcf140198a7f69c9bcc6ea3c02769033f413`，包含发布后的文档回写。公开 tag 与 master 的 raw 脚本、Git 源码逐字一致，LF 摘要 `45751d9a0e30777af6a0db484eefab7792c01035a0b1d83e7f460aaf602063b8`。日常 Chrome 版本的最近现场记录仍是 11 月 23 日。
+- GitHub Actions 最近四次运行 `45134269188`、`45115154236`、`45115019322`、`45114309265` 均在源码摘要核对失败，后续矩阵未执行。文档原记 Windows CRLF 值，CI 检出为 LF。保留历史数值，只改候选校验口径。见[对应运行](https://github.com/a2787/ub-utils/actions/runs/45134269188)。未更改 CI 配置。后续推送后再核对实际远端结果。
+- 保持原生右键、六平台本地过滤、默认手动 AI 和用户确认边界。未新增平台或选择器，不做平台写入，不使用个人名单。MV3 只作历史夹具。平板与真实双设备互测维持封存，旧 HTTPS 健康记录不能证明当前服务可用。
+
+**修复证据**
+
+- `structure regression` 旧版合成读取异常后保存设置，名单由 1 变 0。待写冲突后重试，名单由 2 变 1。当前候选按主键、快照、提示词、反馈和同步基线分别检查。缺失与首次安装分开，确认后才从非空备份重建。拒绝空同步不污染下一次保存。
+- `structure regression` 旧版浮条撤销 B 后菜单仍先取 B，旧批量还可误删重加身份。当前三入口共用操作和归属，覆盖两键乱序、无归属历史、损坏历史、关联备注、AI 补充前后撤销。跨页写前复读不能替代原子事务，原页临时回调无法跨重载恢复。
+- `structure regression` 旧版同页 260 条再增 1 条会发送第 4 批 21 条。候选自动发送 80+80+80，剩余 21 条可手动处理，换页重置。未核查事实延后，更换配置或路由后丢弃迟到响应。客户端限制不证明真实模型判断准确率。
+- `structure regression` 旧版发布工具首次未命中时会引用未定义的 `promisify`。模拟命令覆盖冲突参数、重试、超时、错误响应、既有 tag 和 master 前进。已发布但 raw 未核清时退出 3，不重复创建 Release。
+- `structure regression` 聚焦检查通过。状态 56 项、产品 10 项、撤销存储 15 项、设置撤销专项 14 项、快捷屏蔽 44 项、AI 审核 28 项、AI 生命周期 10 组。另在临时工作副本用独立 Edge 测试配置执行 `node test/degraded-storage.cjs`，15 项通过，未覆盖常用开发扩展。
+- `blocked` 用户已暂缓逐站验证。未访问真实站点或登录态，也未复查日常安装、真实 AI、线上同步、平板端或更新后的远端 CI。访问限制的具体原因未测。保留原有缺口至 [OB-VERIFY-001](PLAN.md#活动项)。
 
 ## 2026-11-23 v0.64.0 Personal 2.0 一键屏蔽与诊断收口（已公开发布）
 
@@ -41,36 +91,18 @@
 - 已知限制（有意取舍）：`sync-merge` 的 reason 不在白名单，远端下发空名单（他设备删光所有人）时本机拒写，合法跨设备清空无法经同步完成；宁可拦一次合法清空也不许空态覆盖真实名单（被拦可本机手动删除补回，被覆盖不可恢复）。账户级加密同步尚无真实站点验证（OB-SYNC-001 三项验收为空），该取舍当前无线上影响。
 - 门禁变化（AGENTS.md:97-99 要求，该文件仅余 312 字节按冲突记此）：`docs-check.cjs` 删恒假"工作区干净"检查，新增 README 公开版本不得超前于 `@version`、PLAN 活动区不得残留 `status: verified` 两条（README 声明找不到时报错而非静默跳过，防措辞漂移使检查失效）；`run.cjs` 退出码由"只看断言"改为"断言+pageErrors+console.error"，FAILED 打印 FAIL CATEGORY。
 
-## 2026-10-30 v0.63.2 合并发布：degraded 存储只读降级（OB-STORE-001，数据安全）+ 桥接就绪快照分块与孤儿清理（OB-BRIDGE-001）
-
-- 发布决定：两项修复合并为 v0.63.2 单一发布（tag 与 `@version` 一致；中间数据安全候选未单独创建 tag/Release，`@version` 实际跨越 0.63.0→0.63.2）；两项计划各自保留 `verified`，均"同随 v0.63.2 发布"。
-- 数据安全（OB-STORE-001，critical）：专用开发扩展桥接 degraded（ready 握手被全量拒绝）时页面以默认空存储启动且写路径全部畅通（2026-10-29 抢救报告的 backup:v1 覆盖即同一链路实际损害）。层 1（userscript）：ready 被拒后整页只读降级——`persist()` 拒写（`lastError='storage-degraded-readonly'`、`degradedRefusals` 计数）、`writeBackupRecords()` 拒写、`ensureLocalBackup()` 提前返回、`storageStatus()` 暴露 `degraded`，面板顶部横幅 + 存储状态行 + 右下浮条持续警示（浮条可关闭、面板警示保留）；`__OB_RUNTIME_INFO__`/`window.OB.runtime` 暴露 `storageDegraded`。层 2（`test/build-dev-extension.cjs` 模板，产物重新生成）：主世界 ready 后先发 `ready-ack`，`GM_setValue`/`GM_deleteValue` 在 `!ready` 时拒绝并计 `blockedWrites`；隔离世界锁存 `ready-ack` 后才放行 `set`/`remove`——即使上层误调用，degraded 下也不落盘。
-- 桥接根因（OB-BRIDGE-001，high）：OB-DEF-002 永久 degraded 的 H1 根因——ready-response 单信封超主世界 8MiB 校验上限（真实存储 ≈9.1M 字符、事件日志分片为主，8 尝试 8 拒绝自 2026-09-12 起）。桥侧（build-dev-extension.cjs 两侧模板）：就绪快照按 2MiB 分块为 `ready-values-chunk` 信封（逐条 HMAC/单调序列/8MiB 校验保留，MAX_READY_CHUNKS=64，错误显式回包并透传原因），主世界聚齐后 ready-ack 先行 + readyResolve，任一分块缺失不 settle。日志侧：`rotate()` 新增 `sweepOrphanShards()` 日期口径清理（[today-365, today-30) 有界探测、每本地日至多一次，索引外的过期孤儿分片删除），`MAX_TOTAL_CHARS` 维持 16MiB（分块后 ready 能力已高于日志预算）；metrics 新增 orphanSweeps/orphanShardsDeleted。手工删除历史大分片为删除类写入未获授权、亦无必要。构建 `0.63.2-bridge-chunked-ready`。
-- `structure regression`：`test/degraded-storage.cjs` 两阶段 10/10——Phase A（BR-1..5）在 >8MiB 存储夹具上断言分块 ready（BR-1）、读回 2 个种子人物（BR-2）、degraded===false（BR-3）、40 天孤儿分片被清理（BR-4）、ready 放行对照 setSetting 落盘且种子未被覆盖（BR-5）；Phase B（STORE-1..4）用 http:// 页面（适配器按 hostname 匹配、扩展 content script 仅 https）构造有 UI 无隔离桥的 degraded 场景，断言 data:v1/backup:v1 字节不变与警示 UI。旧行为基线以 git worktree 运行 HEAD（0.63.0）实测六项失败并字节级留证（合成种子被空态覆盖、backup:v1 新增空快照、无警示 UI、BR-1 生产同签名 degraded/8/ready-timeout）；修复后全绿。dev-extension 13/13（"就绪快照分块协议两侧同步"与"桥接双层写入门控存在"源码级守卫，旧模板上失败）、run 20/20、dark-mode 通过、product-extension 3/3、`node --check`（源码+生成桥接文件）通过。PLAN 移出已验证的 OB-RULE-004/OB-UI-003（原文见 [2026-10-30 计划收尾归档](plans/2026-10-30-plan-closure.md)）。
-- `real-site verified`：2026-10-30 专用 Chrome 登录态只读探针（`node test/maintenance-check.cjs --dedicated-only`，CDP 9222）：扩展刷新到 `0.63.2` 后四可达平台桥接全部 ready（bilibili 1/0、douyin 1/0、weibo 1/0、zhihu 2/0 attempts/rejections），真实读取 bilibili.com/page/... content=8（withIdentity 8/8）、douyin.com/jingxuan/... content=10、weibo.com/page/... content=6 users=6（withIdentity 6/6）、zhihu.com/hot/... 加载但 0 条（既有 blocked）；同轮刷新环节先捕获 `0.63.0` degraded（8 尝试 8 拒绝 ready-timeout）再捕获 `0.63.2` ready（attempts=2），修复前后直接对照。整体 FAILED 仅由既有分类构成——zhihu 无可探测条目 blocked、tieba/x 浏览器级 `Target.getTargets` 超时 failed（entry=null，与桥接无关），签名与 2026-10-28 基线相同。
-- 孤儿清理对真实存储的首次生效是用户浏览器加载新构建后自身 `rotate()` 的既有保留期语义（非探针写入）；真实收敛效果可用 `EventLog.status().orphanSweeps/orphanShardsDeleted` 复核，留作下一步验证。
-- 发布后专项复测（2026-10-30 同日，专用 Chrome 登录态，`sync`+专项驱动，驱动/报告不入库）：`real-site verified` 8/8——扩展 `0.63.2`（sourceHash 同功能提交）、真实页 bridge=ready（脱敏 `bilibili.com/...`，attempts 1~2/rejections 0）、`storageDegraded`=false、真实名单可读（只读计数）；设置 `undoToastSeconds` 10→15→还原 10 各跨一次刷新读回（本轮唯一真实设置写入，零残留）；名单写入与 v0.62 样本→转关键词全链路落桩通过（页面内 GM 桩、真实名单零污染对照通过、平台写入控件 0 次；细节见版本条目）。
-- 边界：测试种子全部人工合成（`p_seed1/2`、`bili:uid:10001/10002` 形态占位）；未读取/导出 Cookie；`out/` 交互实测产物（含 2026-10-29 备份导出）本轮起由 `.gitignore` `/out/` 兜底不入库。
-- 发布执行（同轮，已完成）：功能提交 `5af465021a465ff071c588f22ac28536b2f46f99`，发布脚本 `scripts/release-0632.cjs`（工具性提交 `9df2370`/`5155f82` 仅发布脚本修复）创建附注 tag `v0.63.2` 指向功能提交并推送，GitHub Release [v0.63.2](https://github.com/a2787/ub-utils/releases/tag/v0.63.2) 已创建（说明见 `scripts/release-notes/v0.63.2-release.md`）；raw 核对通过（第 1 次尝试）：raw master 已服务 `@version 0.63.2` / 构建 `0.63.2-bridge-chunked-ready`。提交前封存深度扫描（MCP deep）：126 项（20 high + 106 medium，全部 `other-security`），均为 v0.58.0 已分诊两族（跨域请求告警、本地排序比较器误报，基线 `.mimosa/security-policy.json`），无新增族；扫描器 `runStatus=inconclusive`（partial coverage）如实记录；scanId `scan-2026-10-29T19-45-12.394Z-7a3d2c8d24dc`，seal `sha256:5db98c93…`。
-
-## 2026-10-30 v0.63.2 发布前实装轮：数据事故抢救回写与 0.63.1 专用 Chrome 登录态功能实测
-
-- `real-site verified`（数据事故与抢救）：2026-10-29T17:24 抢救报告（轮内记录、原文未入库，事实以本条与 [v0.63.2 条目](../changelog/v0.63.2.md) 引述为准）记录专用开发扩展桥接 degraded（ready 握手 8 尝试 8 拒绝，自 2026-09-12）时页面以默认空存储启动且写路径全部畅通——`omniblock:backup:v1` 被 initial 空快照覆盖且快照环内已无可恢复来源，降级页面事件日志分片经降级桥真实落盘，`omniblock:data:v1` 仅因未触发 persist 而幸存（主名单无用户可见丢失，但降级页面上任何改设置/确认拉黑/同步合并都会覆盖它）。同轮只读坐实根因为 ready-response 单信封载荷超限：真实存储 ≈9.1M 字符（单日最大事件日志分片 2.9M）> 主世界 8,388,608 上限。抢救结论直接立项 OB-STORE-001（fail-closed 只读降级）与 OB-BRIDGE-001（分块根因修复），两项同随 v0.63.2 发布（见上方条目）。
-- `real-site verified`（0.63.1 实装功能实测）：本地 2026-10-30 02:38–02:39（startedAt 2026-10-29T18:38Z），用户专用 Chrome 登录态真实页面（主舞台脱敏 `bilibili.com/video/...`），数据安全候选 `0.63.1`（最终未单独发布、与 OB-BRIDGE-001 合并为 v0.63.2）以探针实例实装运行 30 步交互功能链路：29 步 verified、1 步 blocked、pageErrors=0——设置五分组导航与日志诊断、「新增屏蔽」名单 3→4→3 行、搜索/平台筛选（"显示 1 / 共 4"）、撤销 toast 9573ms 自然消失（目标 10000±2000ms）、清空日志 62→1；关键词规则命中 2 次自动隐藏并自动写名单、就地编辑即时生效、样本转关键词（规则 0→2 条）、命中清零、临时规则全清；AI 全程指向本机 loopback mock（127.0.0.1:8123），测试连接 135ms、「分析本页」1 次请求 72 条 10372 字符、审核确认+撤销、用量计数一致；深色面板 rgb(28,32,48)（亮度 0.015）↔ 浅色 rgb(255,255,255)（亮度 1.000）双向；知乎公开问题页（脱敏 `zhihu.com/question/...`）快扫通过（collectAIRecords 3 条）。blocked：weibo 落 `weibo.com/newlogin/...` 登录墙。唯一预案内回退：合成平面评论节点无 `.ob-quick` 快捷入口（快捷拉黑扫描未覆盖 `[data-comment-id]` 平面节点），按预案改真实评论条目执行（身份脱敏、仅进页面内桩并当场撤销）。全程写入均在页面内 GM 存储桩：真实 Tampermonkey 存储零写入、扩展实例未触碰、平台写入控件 0 次、未读取/导出 Cookie；桩内轮末 4 人随标签页丢弃，桩内导出（3 合成人/1 条规则，`out/omniblock-*-2026-10-29.json`）均为轮内合成数据；驱动/报告按 `.gitignore` `/_drive_test*.cjs`、`/out/` 兜底不入库。
-- `blocked`（桥接当时未修复部分）：驱动期间持久扩展实例仍为 `0.63.0`/bridge=starting（即 2026-10-28 OB-MAINT-004 专用轮记录的同一 degraded/ready-timeout 故障），0.63.1 为探针实例注入运行并持运行锁——该部分随后由 OB-BRIDGE-001 同轮修复并经 v0.63.2 发布对照验证（0.63.0 degraded 8/8 → 0.63.2 ready，见上方 v0.63.2 条目）；既有另案边界不变：tieba/x `Target.getTargets` 超时、zhihu 无可探测条目、匿名链路知乎登录墙/抖音验证码/X 登录墙。
-- `structure regression`（degraded-storage 断言，本轮回写轮复跑）：`node test/degraded-storage.cjs` PASS 10 / FAIL 0（exit 0、PageErrors 0）——STORE-1..4 degraded 只读（data:v1/backup:v1 字节不变、警示 UI 且浮条关闭后面板保留）、CONTROL-1 ready 放行对照、BR-1..5 >8MiB 存储分块 ready/种子读回/degraded=false/孤儿分片清理/ready 放行；旧行为基线（HEAD 0.63.0）六项失败字节级留证（data:v1 SHA-256 `6be1e28e…`→`4186f9d7…`、backup:v1 468→2,365 字节），对照见 [v0.63.2 条目](../changelog/v0.63.2.md)。
-
 ## 早期日期条目归档
 
-- 2026-10-29 及更早的日期条目（含 2026-09-13 仓库事故说明）已逐字移入 [2026-11-18-current-history-archive.md](plans/2026-11-18-current-history-archive.md)；本页只保留 2026-11-18 与 2026-10-30 最近条目，更多历史见 [HISTORY_INDEX.md](HISTORY_INDEX.md)。
+- [2026-10-30 两项原始记录](plans/2026-12-25-current-history-archive.md)保留了存储事故恢复、桥接修复和当时的验收证据。
+- 2026-10-29 及之前的日期条目见 [11 月归档](plans/2026-11-18-current-history-archive.md)与[历史索引](HISTORY_INDEX.md)。
 - 本轮补充事实（2026-11-18）：B站热门页/微博首页 `real-site verified`；B站首页/视频页与知乎/贴吧 `blocked`；存储闸门真实存储下未验证；8 脚本 pageErrors 门禁升级、断链 15→0。详见 [v0.63.3 条目](../changelog/v0.63.3.md)。
 
 ## 当前边界摘要
 
-- 运行时、桥接、存储、Shadow DOM、generation、AbortController、只读平台写入边界和页面隐藏暂停规则以架构正文为准；当前版本仍只把用户确认后的本地动作写入 GM 存储。
+- 运行时、桥接、身份索引和页面暂停见[架构](../architecture/ARCHITECTURE.md)。用户可手动屏蔽，启用的关键词规则可在本机自动命中。AI 只能提议。
 - B站/抖音弹幕会话按视频隔离；统一内容弹窗按平台提供评论、弹幕、AI、关键词标签，正文采集排除操作文字，身份缺失不生成可执行入口。
 - AI 入口只保留用户配置的 provider 直连、脱敏、最多 80 条分批、人工确认和事实核查保守门禁；本机 loopback 网关仅属于历史兼容/评测路径，不能作为当前 userscript 默认方式。B站新增后台 UID 增强遵守 OB-AI-012 的暂停/取消/hash-only 约束。
-- 账户同步必须由用户点击“立即同步（合并）”触发；名单、可同步设置、提示词和反馈在客户端加密，API Key、密码、同步口令、令牌和日志不进入同步文档。东京独立同步服务已部署并有 health 证据；本项目未改 Vibeme/V2/KB schema。
+- 账户同步必须由用户点击“立即同步（合并）”触发。名单、可同步设置、提示词和反馈在客户端加密。API Key、密码、同步口令、令牌和日志不进入同步文档。
 - `real-site verified` 的当前只读入口与阻断以本文件顶部和版本条目为准；未判定登录、验证码、根评论 partial、模型精度和平台写入不能从夹具推导。
 
 ## 历史事实路由
@@ -82,7 +114,7 @@
 
 ### `structure regression`
 
-- `node --check omniblock.user.js`、docs check 和 diff check 是每轮同轮门禁（完整矩阵见 `AGENTS.md`）；历史 AI、网关、生命周期与其他平台结果保留在各自 dated 条目与版本 changelog。
+- 最低检查和完整矩阵见[维护流程 §5](../MAINTENANCE_WORKFLOW.md#5-验证矩阵)。结果按日期记录，历史数字在对应版本条目中。
 
 ### `real-site verified` / `blocked`
 
@@ -90,14 +122,13 @@
 
 ## 常用命令
 
-完整矩阵以 `docs/MAINTENANCE_WORKFLOW.md` §5 为唯一权威来源（`AGENTS.md` 仅留摘要与指针）；本页只留高频入口：`node test/docs-check.cjs`、
-`node test/userscript-product.cjs`、`node test/dev-extension.cjs`（先 `node test/build-dev-extension.cjs`）、
-`node test/real-bilibili-probe.cjs --verify-local`、`node test/real-platform-probe.cjs <platform> --verify-local`。
-固定专用 Chrome 的 profile 由 `dev-browser sync` 自动核对/刷新；登录态探针授权与红线见 `AGENTS.md`。
+本地总检用 `node test/maintenance-check.cjs --local-only`。无参数会访问真实站点。
+需要定点复测时用 `node test/state.cjs`、`node test/recent-actions.cjs`、`node test/userscript-product.cjs`、
+`node test/ai-lifecycle.cjs`。发布工具模拟用 `node test/release-verification.cjs`。
+登录态另需当轮授权，模式说明见[维护流程](../MAINTENANCE_WORKFLOW.md#5-验证矩阵)。
 
 ## 下一项最有价值的验证
 
-v0.64.0 已公开发布，日常 Chrome 已于 2026-11-23 更新并核实运行 `0.64.0` /
-`0.64.0-personal-oneclick`（B站首页齿轮版本/构建/runtime 一致）。下一项最有价值的验证：B站列表/关注流、
-微博顶层虚拟 spacer、知乎可探测条目、贴吧/X `Target.attachToTarget`/`Target.createTarget` 超时与
-`gateway-smoke` 的 Docker 依赖仍按 `blocked`/`failed` 保留。
+优先核实候选在独立 Tampermonkey 配置中的升级兼容性、跨页通知顺序和快照恢复，只用合成数据。
+公开交付需当轮授权。恢复逐站验证后先检查安装构建，再查 B站作者列表、微博虚拟占位、知乎条目、贴吧和 X 浏览器连接、抖音实际入口。
+历史网关 `gateway-smoke` 需要 Docker，未作为正式脚本验收。平板线及双设备测试的重启条件见 [PLAN](PLAN.md)。

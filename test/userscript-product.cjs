@@ -39,13 +39,18 @@ window.__gm = {
     aiRules: [{ id: 'synthetic-rule', text: '直连测试规则', enabled: true }]
   } })
 };
+if (sessionStorage.getItem('artificial-sync-state')) {
+  window.__gm = JSON.parse(sessionStorage.getItem('artificial-sync-state'));
+  sessionStorage.removeItem('artificial-sync-state');
+}
 window.__requests = [];
 window.GM_getValue = (key, fallback) => (key in window.__gm ? window.__gm[key] : fallback);
 window.GM_setValue = (key, value) => { window.__gm[key] = value; };
 window.GM_deleteValue = (key) => { delete window.__gm[key]; };
 window.GM_addStyle = (css) => { const add = () => { const style = document.createElement('style'); style.textContent = css; const root = document.head || document.documentElement; if (root) root.appendChild(style); }; if (document.head || document.documentElement) add(); else document.addEventListener('DOMContentLoaded', add); };
 window.GM_registerMenuCommand = () => {};
-window.GM_addValueChangeListener = () => {};
+window.__listeners = {};
+window.GM_addValueChangeListener = (k, fn) => { window.__listeners[k] = fn; };
 window.GM_info = { script: { name: '本地内容过滤增强', version: '${LOCAL_VERSION}', namespace: 'https://github.com/a2787/ub-utils' } };
 window.GM_xmlhttpRequest = (options) => {
   const item = { url: String(options && options.url || ''), method: options && options.method || 'GET', headers: options && options.headers || {}, data: options && options.data || '' };
@@ -301,6 +306,7 @@ function corsHeaders() {
     report.pass.push('AI settings 测试连接 button sends a minimal request and reports success with latency');
 
     const sync = await page.evaluate(async (args) => {
+      if (!window.OB.Store.addIdentities(['x:handle:syncseed'], '人工合成同步身份').persisted) throw new Error('synthetic seed unavailable');
       const login = await window.OB.sync.login({ endpoint: args.endpoint, username: 'synthetic-user', password: 'synthetic-account-password' });
       const result = await window.OB.sync.synchronize(args.passphrase);
       const local = window.__gm['omniblock:sync-local:v1'] || '';
@@ -323,6 +329,94 @@ function corsHeaders() {
     assert.ok(!sync.local.includes(KEY) && !sync.local.includes(PASSPHRASE) && !sync.local.includes(TOKEN), 'local sync cursor contains a secret');
     assert.ok(sync.auth.includes(TOKEN), 'auth token was not kept in its separate local auth record');
     report.pass.push('userscript account sync encrypts the document client-side and keeps passphrase/token/Key outside the sync blob');
+    // OB-STORE-002。独立键的故障要在首次网络请求前被发现，保留原文，不能当成空账本自动初始化。
+    const inputs = await page.evaluate(async passphrase => {
+      const profile = 'omniblock:ai-prompt-profile:v1', feedback = 'omniblock:ai-feedback:v1';
+      const cursor = 'omniblock:sync-local:v1';
+      const saved = { ...window.__gm };
+      const cases = [
+        [profile, '{'], [feedback, '{"schemaVersion":999,"events":[]}'], [cursor, '{'],
+        [cursor, '{"version":1,"document":{}}'],
+        [profile, JSON.stringify({ ...JSON.parse(saved[profile]), meta: { revision: 999 } }), true],
+        [feedback, saved[feedback], false, true],
+      ];
+      const results = [];
+      for (const [key, raw, delayed, readFailure] of cases) {
+        const get = window.GM_getValue, set = window.GM_setValue;
+        let writes = 0;
+        window.GM_getValue = (name, fallback) => {
+          if (readFailure && name === key) throw new Error('synthetic GM read failure');
+          return get(name, fallback);
+        };
+        window.GM_setValue = (name, next) => { if (name === key) writes++; set(name, next); };
+        window.__gm[key] = raw;
+        const before = window.__requests.length;
+        if (!delayed) window.__listeners[key]?.(key, saved[key], raw, true);
+        window.OB.ai.prompt.status();
+        let code = '';
+        try { await window.OB.sync.synchronize(passphrase); } catch (e) { code = e.code; }
+        results.push({ code, writes, preserved: window.__gm[key] === raw, requests: window.__requests.length - before });
+        window.GM_getValue = get;
+        window.GM_setValue = set;
+        Object.assign(window.__gm, saved);
+        for (const name of [profile, feedback]) window.__listeners[name]?.(name, raw, saved[name], true);
+        window.OB.ai.prompt.status();
+      }
+      return results;
+    }, PASSPHRASE);
+    assert.deepEqual(inputs, Array.from({ length: 6 }, () => ({ code: 'storage', writes: 0, preserved: true, requests: 0 })));
+    report.pass.push('unreadable, unknown or stale local prompt, feedback and sync baseline block synchronization before GET');
+    const syncRace = await page.evaluate(async (passphrase) => {
+      const key = 'omniblock:ai-prompt-profile:v1';
+      const old = window.__gm[key], changed = JSON.parse(old);
+      changed.profile.blockCriteria = ['人工合成的新规则'];
+      const current = JSON.stringify(changed);
+      const before = window.__requests.length;
+      // synchronize 先发出合成 GET，在异步响应前模拟另一页更改个人规则。
+      const pending = window.OB.sync.synchronize(passphrase);
+      window.__gm[key] = current;
+      window.__listeners[key](key, old, current, true);
+      let error = '';
+      try { await pending; } catch (e) { error = e.code; }
+      const calls = window.__requests.slice(before).map(request => request.method);
+      const result = { calls, error, preserved: window.__gm[key] === current };
+      const next = { ...window.__gm };
+      delete next['omniblock:data:v1'];
+      delete next['omniblock:backup:v1'];
+      sessionStorage.setItem('artificial-sync-state', JSON.stringify(next));
+      return result;
+    }, PASSPHRASE);
+    // OB-STORE-002，人工合成外部变更。读坏的名单不能变成同步删除或通过网络传播。
+    const refused = await page.evaluate(async (passphrase) => {
+      const key = 'omniblock:data:v1';
+      const old = window.__gm[key];
+      const before = window.__requests.length;
+      window.__gm[key] = '{';
+      window.__listeners[key](key, old, window.__gm[key], true);
+      let error = '';
+      try { await window.OB.sync.synchronize(passphrase); } catch (e) { error = e.code; }
+      return { error, requests: window.__requests.length - before, untouched: window.__gm[key] === '{' };
+    }, PASSPHRASE);
+    assert.deepEqual(refused, { error: 'storage', requests: 0, untouched: true });
+    report.pass.push('unreadable list blocks sync before any request');
+    // 模拟用户之前同步过，但主键和备份单独丢失，不能据此向服务端传播删除。
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!window.OB?.sync);
+    const missing = await page.evaluate(async (passphrase) => {
+      const before = window.__requests.length;
+      const baseline = JSON.parse(window.__gm['omniblock:sync-local:v1']).document.records.persons;
+      const seeded = Object.values(baseline || {}).some(record => !record.tombstone);
+      const saved = window.OB.Store.setSetting('skipCap', 12);
+      let error = '';
+      try { await window.OB.sync.synchronize(passphrase); } catch (e) { error = e.code; }
+      return { seeded, error, requests: window.__requests.length - before, saved,
+        untouched: !('omniblock:data:v1' in window.__gm) };
+    }, PASSPHRASE);
+    assert.deepEqual({ syncRace, missing }, {
+      syncRace: { calls: ['GET'], error: 'storage', preserved: true },
+      missing: { seeded: true, error: 'storage', requests: 0, saved: false, untouched: true },
+    });
+    report.pass.push('sync detects changed prompts during GET and refuses missing main data on reload');
 
     await browser.close();
   } catch (error) {

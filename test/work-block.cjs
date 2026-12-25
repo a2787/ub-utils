@@ -395,6 +395,7 @@ async function runCase(browser, item, report) {
         && (state.interactionState.htmlStyle === '' || state.interactionState.htmlStyle == null)
         && state.interactionState.overflowY !== 'hidden'
         && state.loggedOpen && state.loggedLoad && state.loggedCommit && state.loggedUndo
+        && /其他作品/.test(state.confirmText) && /本地名单/.test(state.confirmText)
         && /已屏蔽当前作品的/.test(state.toastText)) {
         report.pass.push(item.id + ' 作品作用域确认、作者/评论/子评论/弹幕收集、一次事务与撤销通过');
       } else {

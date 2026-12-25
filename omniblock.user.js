@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          本地内容过滤增强
 // @namespace     https://github.com/a2787/ub-utils
-// @version       0.64.0
+// @version       0.64.1
 // @description   一个浏览器本地内容过滤用户脚本，可按用户隐藏其内容，并可通过用户配置的 API 直接进行 AI 建议筛选和受控事实核查。
 // @match         *://*.bilibili.com/*
 // @match         *://*.weibo.com/*
@@ -62,7 +62,7 @@
   // 从而各自创建 observer、定时器和 UI。starting 与 active 共用同一把锁，
   // 只有第一份实例允许继续等待初始化。
   const RUNTIME_GUARD_KEY = '__OB_RUNTIME_GUARD__';
-  const RUNTIME_BUILD = '0.64.0-personal-oneclick';
+  const RUNTIME_BUILD = '0.64.1-storage-undo';
   const RUNTIME_VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version)
     ? String(GM_info.script.version) : 'unknown';
   const activeRuntime = window[RUNTIME_GUARD_KEY];
@@ -527,8 +527,7 @@
   });
   const AI_CONTENT_TYPES = new Set(Object.keys(AI_CONTENT_TYPE_LABELS));
   // AI 返回的“事实核查”与“是否屏蔽”是两个维度。未核查不等于虚假；
-  // 只有明确的矛盾证据，或用户明确把“未核查内容”本身列为屏蔽边界，
-  // 才允许事实性内容进入候选。其余情况留给用户继续观察/人工判断。
+  // 事实性主张需要正面矛盾依据。独立的非事实规则违规仍走人工审核。
   const AI_CLAIM_TYPE_LABELS = Object.freeze({
     policy_violation: '规则违规', factual_claim: '事实性主张', opinion: '观点/表达',
     mixed: '混合内容', not_applicable: '非事实核查项', unknown: '未说明',
@@ -541,7 +540,6 @@
   });
   const AI_VERIFICATION_STATUSES = new Set(Object.keys(AI_VERIFICATION_STATUS_LABELS));
   const AI_PENDING_VERIFICATION_STATUSES = new Set(['not_checked', 'insufficient_context', 'unknown']);
-  const AI_UNVERIFIED_RULE_PATTERN = /(?:未经证实|未证实|未核查|无来源|没有来源|未提供(?:任何)?(?:可核实)?依据|缺乏(?:可核实)?依据|无法核实|不可核实|unverified|not\s+verified)/i;
   const AI_UNVERIFIED_REASON_PATTERN = /(?:未经证实|未证实|未核查|无来源|没有来源|未提供(?:任何)?(?:可核实)?依据|缺乏(?:可核实)?依据|无法核实|不可核实|传播谣言|假消息|虚假(?:信息|内容)?|言论非事实|misinformation|false\s+(?:claim|information))/i;
   // 单次 AI API 请求的安全上限。当前页已观察内容会按此大小分批，而不是被截断。
   const AI_BATCH_SIZE = 80;
@@ -1222,6 +1220,7 @@
   // 1. 共享名单存储（一份名单，6 平台通用）
   // ====================================================================
   const STORAGE_KEY = 'omniblock:data:v1';
+  const SYNC_LOCAL_STORAGE_KEY = 'omniblock:sync-local:v1';
   // 备份使用独立键和稳定 envelope。账户同步客户端只消费同一份规范化快照，
   // 不改变主名单键的兼容格式，也不把 provider 凭据带入备份或同步边界。
   const BACKUP_STORAGE_KEY = 'omniblock:backup:v1';
@@ -1271,6 +1270,10 @@
     // 立即同步为真实存储规模；内存被换成空态但磁盘仍有真实名单时，它作为"曾经有
     // 数据"的证据，供 persist 识别空态覆盖。新用户首次加载为 0，不构成拦截条件。
     let lastPersistedIdentityCount = 0;
+    let lastStoredValue;
+    let pendingEmptyPayload = null;
+    let readError = '';
+    let stateGeneration = 0;
     const listeners = [];
     const persistListeners = [];
     const backupSinks = new Map();
@@ -1404,19 +1407,89 @@
       return true;
     }
 
-    function load() {
-      if (data) return data;
-      let raw;
-      try { raw = GM_getValue(STORAGE_KEY, null); } catch (e) { raw = null; }
-      if (raw && typeof raw === 'string') {
-        try { raw = JSON.parse(raw); } catch (e) { raw = null; }
+    // 只有明确缺键才允许初始化。持久层比导入更严格，不能在下一次自动保存时
+    // 把不认识的版本、人物或身份当作用户已删除的数据。
+    function isRecord(value) {
+      return !!value && typeof value === 'object' && !Array.isArray(value);
+    }
+
+    function readableState(value) {
+      return isRecord(value) && (value.version == null || value.version === 1)
+        && (value.settings === undefined || isRecord(value.settings))
+        && isRecord(value.persons) && Object.values(value.persons).every(person =>
+          isRecord(person) && Array.isArray(person.identities) && person.identities.length > 0
+          && person.identities.every(key => typeof key === 'string' && !!normalizeIdentityKey(key)));
+    }
+
+    function storedText(raw) {
+      return typeof raw === 'string' ? raw : JSON.stringify(raw);
+    }
+
+    function missingMainHasHistory() {
+      const backup = readBackupRecordsDetailed();
+      if (backup.corrupted || backup.records.some(record => countIdentityKeys(record) > 0)) return true;
+      // 独立同步基线仍有活动人物时，缺键不能解释为主动清空，否则下一轮会生成删除墓碑。
+      const raw = GM_getValue(SYNC_LOCAL_STORAGE_KEY, undefined);
+      if (raw === undefined) return false;
+      const cursor = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      const records = cursor?.document?.records;
+      return !isRecord(records) || Object.values(records.persons || {}).some(person => !person?.tombstone);
+    }
+
+    function load(external = false) {
+      if (data && !external) return data;
+      try {
+        const raw = GM_getValue(STORAGE_KEY, undefined);
+        if (raw === undefined && (external || missingMainHasHistory())) {
+          readError = 'main-storage-missing';
+          throw new Error(readError);
+        }
+        const value = raw === undefined ? { persons: {} }
+          : typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (!readableState(value)) throw new Error('invalid-main-storage');
+        const next = { version: 1, persons: sanitizePersons(value.persons), settings: sanitizeSettings(value.settings) };
+        lastStoredValue = storedText(raw);
+        data = next;
+        identityOwners = null;
+        lastPersistedIdentityCount = countIdentityKeys(data);
+        if (readError) { persistMetrics.lastError = ''; persistMetrics.lastOk = true; }
+        readError = '';
+        stateGeneration++;
+      } catch (error) {
+        // 外部通知读取失败时保留上一次可靠的内存数据，不生成空快照。
+        readError = error?.message === 'main-storage-missing' ? 'main-storage-missing' : 'main-storage-read-failed';
+        persistMetrics.lastError = readError;
+        persistMetrics.lastOk = false;
+        if (!data) data = { version: 1, persons: sanitizePersons({}), settings: sanitizeSettings({}) };
       }
-      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) raw = {};
-      data = { version: 1, persons: sanitizePersons(raw.persons), settings: sanitizeSettings(raw.settings) };
-      identityOwners = null;
-      // 首次加载真实存储（非空）时即为真实规模；新用户首次加载为 0。
-      lastPersistedIdentityCount = countIdentityKeys(data);
       return data;
+    }
+
+    function markConflict() {
+      persistMetrics.externalConflict = true;
+      persistMetrics.externalConflicts++;
+      persistMetrics.lastExternalConflictAt = Date.now();
+      persistMetrics.lastOk = false;
+      persistMetrics.lastError = 'storage-external-conflict';
+    }
+
+    function storedVersionMatches() {
+      if (storageBridgeDegraded || readError || persistMetrics.externalConflict) return false;
+      // GM 通知可能晚于另一页的落盘。写前复读缩短竞争窗口，GM 不提供原子 CAS。
+      try {
+        if (storedText(GM_getValue(STORAGE_KEY, undefined)) === lastStoredValue) return true;
+        markConflict();
+      } catch (error) {
+        readError = 'main-storage-read-failed';
+        persistMetrics.lastOk = false;
+        persistMetrics.lastError = readError;
+      }
+      return false;
+    }
+
+    function syncCheckpoint() {
+      load();
+      return !persistMetrics.pendingLocalWrite && persistMetrics.lastOk && storedVersionMatches() ? stateGeneration : null;
     }
 
     function invalidateIdentityOwners() {
@@ -1495,7 +1568,7 @@
       const raw = input && input.state && typeof input.state === 'object'
         ? { ...input, ...input.state }
         : input;
-      if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !raw.persons || typeof raw.persons !== 'object' || Array.isArray(raw.persons)) return null;
+      if (!readableState(raw)) return null;
       // 允许旧版手动导出（没有 format/schema），但拒绝明确声明的未知协议，
       // 避免未来云端数据被静默当成当前 schema 解释。
       if (raw.format != null && raw.format !== BACKUP_FORMAT) return null;
@@ -1520,16 +1593,21 @@
       let raw = null;
       let readError = null;
       let parseError = null;
-      try { raw = GM_getValue(BACKUP_STORAGE_KEY, null); } catch (e) { readError = e; raw = null; }
+      try { raw = GM_getValue(BACKUP_STORAGE_KEY, undefined); } catch (e) { readError = e; }
       let parsed = raw;
-      if (raw && typeof raw === 'string') {
+      if (typeof raw === 'string') {
         try { parsed = JSON.parse(raw); } catch (e) { parseError = e; parsed = null; }
       }
-      const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.snapshots) ? parsed.snapshots : []);
-      const records = list.map(normalizeSnapshot).filter(Boolean).sort((a, b) => b.revision - a.revision).slice(0, BACKUP_RETENTION);
-      const corrupted = !!(readError || parseError
-        || (raw && !Array.isArray(parsed) && !(parsed && Array.isArray(parsed.snapshots))));
-      return { records, corrupted, readError, parseError };
+      const legacy = Array.isArray(parsed);
+      const container = isRecord(parsed) && Array.isArray(parsed.snapshots);
+      const list = legacy ? parsed : container ? parsed.snapshots : [];
+      const compatible = obj => isRecord(obj) && (obj.format == null || obj.format === BACKUP_FORMAT)
+        && (obj.schema == null || Number(obj.schema) === BACKUP_SCHEMA);
+      const normalized = list.map(item => compatible(item) ? normalizeSnapshot(item) : null);
+      const incompatible = (container && !compatible(parsed)) || normalized.some(item => !item);
+      const corrupted = !!(readError || parseError || incompatible || (raw !== undefined && !legacy && !container));
+      const records = normalized.filter(Boolean).sort((a, b) => b.revision - a.revision).slice(0, BACKUP_RETENTION);
+      return { records, corrupted, incompatible, readError, parseError };
     }
 
     function readBackupRecords() {
@@ -1567,6 +1645,7 @@
     }
 
     function captureBackup(snapshot, reason, force = false) {
+      if (readError || persistMetrics.externalConflict || persistMetrics.pendingLocalWrite) return false;
       const normalized = normalizeSnapshot({ ...snapshot, reason: reason || snapshot.reason || 'change' });
       if (!normalized || (!force && !getSetting('localBackupEnabled'))) return false;
       const serialized = JSON.stringify(normalized);
@@ -1576,7 +1655,7 @@
       }
       const detail = readBackupRecordsDetailed();
       if (detail.corrupted) {
-        backupError = '本地快照读取失败，已跳过写入';
+        backupError = detail.incompatible ? '本地快照格式不兼容，已保留原文' : '本地快照读取失败，已跳过写入';
         return false;
       }
       const records = detail.records;
@@ -1590,6 +1669,7 @@
     }
 
     function persist(reason) {
+      stateGeneration++;
       // OB-STORE-001：degraded fail-closed。桥接 ready 被拒后页面只有默认空存储，
       // 任何 persist 都会用空态覆盖 omniblock:data:v1 的真实名单。此处一律拒写：
       // 不落盘、不置 pendingLocalWrite（避免外部变更被误报为冲突），内存状态照常
@@ -1602,12 +1682,20 @@
         listeners.forEach((fn) => { try { fn(); } catch (e) {} });
         return { ok: false, error: persistMetrics.lastError };
       }
+      if (!storedVersionMatches()) {
+        persistMetrics.pendingLocalWrite = true;
+        persistMetrics.failures++;
+        listeners.forEach((fn) => { try { fn(); } catch (e) { recordErrorSafe('store.change', e); } });
+        return { ok: false, error: persistMetrics.lastError };
+      }
       // v0.63.3 数据层闸门：桥接"健康"但内存身份键被清零、而上次落盘仍有真实名单时，
       // 除非是显式删除/导入/恢复，否则拒绝用空态覆盖主名单。isDefaultState 识别典型
       // 降级默认态；即便用户改过设置（isDefaultState=false），只要身份键为 0 也一律
       // 拒写——空态落盘不可恢复，设置改动可在刷新读回真实名单后重做。
       // 不置 pendingLocalWrite：这是本页主动拒写，不是外部变更冲突。
-      if (lastPersistedIdentityCount > 0 && !EXPLICIT_EMPTY_REASONS.has(reason)
+      const retryingEmpty = pendingEmptyPayload !== null && persistMetrics.pendingLocalWrite
+        && pendingEmptyPayload === JSON.stringify(data);
+      if (lastPersistedIdentityCount > 0 && !EXPLICIT_EMPTY_REASONS.has(reason) && !retryingEmpty
           && (isDefaultState(data) || countIdentityKeys(data) === 0)) {
         persistMetrics.failures++;
         persistMetrics.lastOk = false;
@@ -1622,7 +1710,12 @@
       try {
         payload = JSON.stringify(data);
         GM_setValue(STORAGE_KEY, payload);
+        lastStoredValue = payload;
+        pendingEmptyPayload = null;
       } catch (e) {
+        // 仅记住用户明确清空但持久化失败的完整内容。不得为其他空状态放宽闸门。
+        pendingEmptyPayload = payload && !countIdentityKeys(data) && (EXPLICIT_EMPTY_REASONS.has(reason) || retryingEmpty)
+          ? payload : null;
         persistMetrics.failures++;
         persistMetrics.lastOk = false;
         persistMetrics.lastError = 'main-storage-write-failed';
@@ -1656,6 +1749,10 @@
     }
 
     function persons() { return load().persons; }
+    function retryPendingWrite() {
+      if (!persistMetrics.pendingLocalWrite || readError || storageBridgeDegraded || persistMetrics.externalConflict) return false;
+      return persist('retry-pending').ok;
+    }
     function settings() { return load().settings; }
     function syncState() {
       const state = load();
@@ -1666,12 +1763,23 @@
       };
     }
     function applySyncState(input) {
+      load();
+      if (readError || persistMetrics.externalConflict || persistMetrics.pendingLocalWrite) {
+        return { ok: false, persisted: false, persistError: persistMetrics.lastError };
+      }
       const source = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
-      data = {
+      const candidate = {
         version: 1,
         persons: sanitizePersons(source.persons),
         settings: sanitizeSettings(source.settings),
       };
+      // 不把被拒的空候选暴露给本页面。否则下一次新增会使空态保护失效。
+      if (lastPersistedIdentityCount > 0 && !countIdentityKeys(candidate)) {
+        persistMetrics.failures++;
+        persistMetrics.emptyOverwriteRefusals++;
+        return { ok: false, persisted: false, persistError: 'storage-empty-overwrite-refused' };
+      }
+      data = candidate;
       invalidateIdentityOwners();
       const persisted = persist('sync-merge');
       return {
@@ -1700,6 +1808,7 @@
         level,
         // OB-STORE-001：true＝桥接 ready 被拒，页面处于只读降级（见 persist）。
         degraded: storageBridgeDegraded,
+        readError,
         warningChars: MAIN_STORAGE_WARNING_CHARS,
         criticalChars: MAIN_STORAGE_CRITICAL_CHARS,
         devBridgeMaxChars: DEV_BRIDGE_VALUE_MAX_CHARS,
@@ -1714,9 +1823,9 @@
       if (!Object.prototype.hasOwnProperty.call(DEFAULT_SETTINGS, k)) return false;
       const next = sanitizeSettings({ ...load().settings, [k]: v });
       const previous = load().settings[k];
-      if (Array.isArray(next[k]) || Array.isArray(previous)) {
-        if (JSON.stringify(next[k]) === JSON.stringify(previous)) return true;
-      } else if (next[k] === previous) return true;
+      const same = Array.isArray(next[k]) || Array.isArray(previous)
+        ? JSON.stringify(next[k]) === JSON.stringify(previous) : next[k] === previous;
+      if (same && !persistMetrics.pendingLocalWrite) return !storageBridgeDegraded && !readError && persistMetrics.lastOk;
       data.settings = next;
       const result = persist(); return result.ok;
     }
@@ -1881,6 +1990,25 @@
       return new Set(ensureIdentityOwners().keys());
     }
 
+    function identityOwner(key) {
+      const owners = ensureIdentityOwners().get(key);
+      return owners && owners.size === 1 ? owners.values().next().value : '';
+    }
+
+    function hasUnconfirmedWrites() {
+      return storageBridgeDegraded || !!readError || !persistMetrics.lastOk || persistMetrics.pendingLocalWrite || persistMetrics.externalConflict;
+    }
+
+    // 两个 GM 键的通知可以乱序。历史刷新不把暂时落后的页面标成写入冲突。
+    function historyState() {
+      load();
+      if (readError || persistMetrics.externalConflict) return 'unknown';
+      if (hasUnconfirmedWrites()) return 'local';
+      try {
+        return storedText(GM_getValue(STORAGE_KEY, undefined)) === lastStoredValue ? 'current' : 'unknown';
+      } catch (error) { return 'unknown'; }
+    }
+
     function exportJSON() {
       // 手动文件仍保持 v1 的公开格式；内部快照 envelope 只用于本机环和 provider 边界。
       return JSON.stringify({
@@ -1891,7 +2019,7 @@
       }, null, 2);
     }
 
-    function importJSON(text) {
+    function importJSON(text, { recoverMissing = false } = {}) {
       const obj = JSON.parse(text);
       const source = obj && obj.state && typeof obj.state === 'object' ? { ...obj, ...obj.state } : obj;
       if (!source || typeof source !== 'object' || !source.persons || typeof source.persons !== 'object' || Array.isArray(source.persons)) {
@@ -1900,6 +2028,13 @@
       if (source.format != null && source.format !== BACKUP_FORMAT) throw new Error('不支持的快照格式');
       if (source.schema != null && Number(source.schema) !== BACKUP_SCHEMA) throw new Error('不支持的快照版本');
       load();
+      if (recoverMissing || readError === 'main-storage-missing') {
+        if (!recoverMissing || readError !== 'main-storage-missing') throw new Error('请重新核对主名单后再确认恢复');
+        const snapshot = normalizeSnapshot(source);
+        if (!snapshot || !countIdentityKeys(snapshot)) throw new Error('需要有效且非空的名单备份');
+        return { ...restoreSnapshot(snapshot, true), skipped: 0 };
+      }
+      if (readError) throw new Error('主名单暂时无法读取，已保留原数据并暂停导入');
       const result = { persons: 0, identities: 0, skipped: 0 };
       for (const id of Object.keys(source.persons)) {
         const person = source.persons[id];
@@ -1936,8 +2071,10 @@
         enabled: !!getSetting('localBackupEnabled'),
         count: records.length,
         retention: BACKUP_RETENTION,
+        hasNonempty: records.some(record => countIdentityKeys(record) > 0),
         latestAt: records[0] ? records[0].exportedAt : 0,
-        error: backupError || (detail.corrupted ? '本地快照读取失败' : ''),
+        error: detail.incompatible ? '本地快照格式不兼容，已保留原文' : backupError || (detail.corrupted ? '本地快照读取失败' : ''),
+        incompatible: detail.incompatible,
         corrupted: detail.corrupted,
         readError: detail.readError ? 'read-error' : '',
         parseError: detail.parseError ? 'parse-error' : '',
@@ -1949,7 +2086,8 @@
     function ensureLocalBackup() {
       // OB-STORE-001：degraded 时不做首载 initial 快照——快照环里已有真实恢复
       // 来源，用空态去“补环”只会覆盖它（readBackupRecords 等读取仍然安全）。
-      if (storageBridgeDegraded) return backupStatus();
+      load();
+      if (storageBridgeDegraded || readError || persistMetrics.pendingLocalWrite || persistMetrics.externalConflict) return backupStatus();
       if (!getSetting('localBackupEnabled')) return backupStatus();
       const records = readBackupRecords();
       if (!records.length) {
@@ -1967,11 +2105,23 @@
       return captureBackup(snapshotObject('pre-restore'), 'pre-restore', true);
     }
 
-    function restoreBackup(snapshotId) {
-      const target = readBackupRecords().find((snapshot) => snapshot.snapshotId === snapshotId);
+    function restoreSnapshot(target, fromFile = false) {
+      load();
       if (!target) throw new Error('找不到本地快照');
-      // 显式恢复是用户动作，即使自动快照当前关闭，也先保留当前状态，保证误恢复可回退。
-      if (!preserveRestoreCheckpoint()) throw new Error('无法保留当前状态，已取消恢复');
+      if (persistMetrics.pendingLocalWrite || persistMetrics.externalConflict || storageBridgeDegraded
+          || (!fromFile && readBackupRecordsDetailed().corrupted)) {
+        throw new Error('本机名单或备份未确认，已暂停恢复。请先保留本页变更并重新加载');
+      }
+      if (readError === 'main-storage-missing') {
+        // 仅允许用户显式从现存快照重建缺失的主键。不可替换新出现或无法解析的原文。
+        if (!countIdentityKeys(target)) throw new Error('请使用非空名单备份恢复');
+        if (GM_getValue(STORAGE_KEY, undefined) !== undefined) throw new Error('本机名单已更新，请刷新后核对');
+        lastStoredValue = undefined;
+        readError = '';
+      } else {
+        if (!storedVersionMatches()) throw new Error('本机名单未确认，已暂停恢复。请重新加载');
+        if (!preserveRestoreCheckpoint()) throw new Error('无法保留当前状态，已取消恢复');
+      }
       data = { version: 1, persons: sanitizePersons(target.persons), settings: sanitizeSettings(target.settings) };
       invalidateIdentityOwners();
       const persisted = persist('restore');
@@ -1979,16 +2129,22 @@
         persisted: persisted.ok, persistError: persisted.error || '' };
     }
 
-    function restorePreviousBackup() {
+    function restoreBackup(snapshotId) {
+      return restoreSnapshot(readBackupRecords().find(snapshot => snapshot.snapshotId === snapshotId));
+    }
+
+    function restorePreviousBackup(recoverMissing = readError === 'main-storage-missing') {
+      if (recoverMissing !== (readError === 'main-storage-missing')) throw new Error('主名单状态已变化，请重新核对');
       const records = readBackupRecords();
-      const target = records[1] || records[0];
-      if (!target) throw new Error('暂无本地快照');
+      if (!records.length) throw new Error('暂无本地快照');
+      if (recoverMissing) return restoreSnapshot(records.find(record => countIdentityKeys(record) > 0));
       // 正常写入会先有“当前”快照，上一份是 records[1]；如果最近一次写入被
       // 关闭开关或存储配额阻断，当前状态不在环里，此时应恢复 records[0]。
       const latest = records[0];
       const current = currentStateFingerprint();
       const previous = latest && snapshotFingerprint(latest) !== current ? latest : (records[1] || latest);
-      return restoreBackup((previous || target).snapshotId);
+      // 旧格式没有 snapshotId。保持本次读取的目标，避免再次解析时生成不同的随机 ID。
+      return restoreSnapshot(previous);
     }
 
     function registerBackupSink(name, sink) {
@@ -2014,20 +2170,21 @@
 
     // 跨标签页/设置变更的监听
     try {
-      GM_addValueChangeListener(STORAGE_KEY, () => {
+      GM_addValueChangeListener(STORAGE_KEY, (_key, _old, _new, remote) => {
+        if (remote === false) return;
         // 主名单写入失败后，当前内存状态尚未得到落盘确认。此时不能让另一
         // 标签页的通知静默覆盖这份状态；保留本地数据并暴露冲突，直到用户
         // 重试成功或主动刷新页面重新加载外部版本。
-        if (persistMetrics.pendingLocalWrite) {
-          persistMetrics.externalConflict = true;
-          persistMetrics.externalConflicts++;
-          persistMetrics.lastExternalConflictAt = Date.now();
+        if (persistMetrics.pendingLocalWrite || persistMetrics.externalConflict) {
+          markConflict();
           listeners.forEach((fn) => { try { fn(); } catch (e) {} });
           return;
         }
-        data = null;
-        identityOwners = null;
-        load();
+        load(true);
+        if (readError) {
+          listeners.forEach((fn) => { try { fn(); } catch (e) { recordErrorSafe('store.change', e); } });
+          return;
+        }
         const snapshot = snapshotObject('external-change', 'local');
         captureBackup(snapshot, 'external-change');
         notifyBackupSinks(snapshot);
@@ -2048,8 +2205,8 @@
     }
 
     return {
-      persons, settings, syncState, applySyncState, storageStatus, setSetting, getSetting, addIdentities, addIdentityGroups, removePerson,
-      confirmIdentityLink, removeIdentity, removeIdentities, allIdentities, exportJSON, importJSON, onChange,
+      persons, settings, syncState, applySyncState, syncCheckpoint, storageStatus, retryPendingWrite, setSetting, getSetting, addIdentities, addIdentityGroups, removePerson,
+      confirmIdentityLink, removeIdentity, removeIdentities, allIdentities, identityOwner, hasUnconfirmedWrites, historyState, exportJSON, importJSON, onChange,
       onPersist, registerBackupSink, listBackups, backupStatus, ensureLocalBackup, restoreBackup, restorePreviousBackup,
       backupFormat: BACKUP_FORMAT, backupSchema: BACKUP_SCHEMA,
     };
@@ -2080,38 +2237,49 @@
       danmaku: '弹幕拉黑',
       ai: 'AI 确认',
     };
-    let entries = null;
+    let entries = [];
+    // 仅当前页面保留关联撤销、取消异步任务的回调，不落入 GM、快照或同步。
+    const callbacks = new Map();
+    // 只暂存本页尚未提交的增删。另一页更改历史时，不能整表回写旧缓存。
+    const edits = new Map();
 
-    function load() {
-      if (entries) return entries;
-      let raw;
-      try { raw = GM_getValue(STORAGE_KEY, null); } catch (e) { raw = null; }
-      if (raw && typeof raw === 'string') {
-        try { raw = JSON.parse(raw); } catch (e) { raw = null; }
+    function stageEdit(id, entry) {
+      edits.set(id, entry);
+      // 写入长期不可用时，待写新增与撤销各自最多保留 20 条，淘汰后不再参与合并。
+      const sameKind = [...edits.keys()].filter(key => !!edits.get(key) === !!entry);
+      if (sameKind.length <= MAX_ENTRIES) return;
+      const oldest = sameKind[0];
+      edits.delete(oldest);
+      if (entry) {
+        entries = entries.filter(item => item.id !== oldest);
+        const handlers = callbacks.get(oldest);
+        callbacks.delete(oldest);
+        if (handlers?.cancel) handlers.cancel();
       }
-      if (!Array.isArray(raw)) raw = [];
-      entries = [];
-      for (const item of raw.slice(0, MAX_ENTRIES)) {
-        const normalized = normalizeEntry(item);
-        if (normalized) entries.push(normalized);
-      }
-      return entries;
     }
 
-    function normalizeEntry(item) {
+    function historyText() {
+      const raw = GM_getValue(STORAGE_KEY, []);
+      return typeof raw === 'string' ? raw : JSON.stringify(raw);
+    }
+
+    function normalizeEntry(item, creating = false) {
       if (!item || typeof item !== 'object') return null;
-      const addedKeys = Array.isArray(item.addedKeys)
-        ? Array.from(new Set(item.addedKeys.map((key) => String(key || '')).filter(Boolean)))
-        : [];
-      const type = TYPE_LABELS[item.type] ? item.type : '';
-      if (!type || !addedKeys.length) return null;
+      const addedKeys = Array.isArray(item.addedKeys) ? normalizeIdentityKeys(item.addedKeys) : [];
+      const type = Object.prototype.hasOwnProperty.call(TYPE_LABELS, item.type) ? item.type : '';
+      if (!type || !addedKeys.length || !/^a_[A-Za-z0-9_-]+$/.test(String(item.id || ''))) return null;
+      if (!creating && (addedKeys.length !== item.addedKeys.length || addedKeys.some((key, i) => key !== item.addedKeys[i])
+        || (item.owners !== undefined && (!Array.isArray(item.owners) || addedKeys.length !== item.owners.length
+          || item.owners.some(owner => typeof owner !== 'string'))))) return null;
       return {
-        id: /^a_[A-Za-z0-9_-]+$/.test(String(item.id || '')) ? item.id : genRecentId(),
+        id: item.id,
         at: Number.isFinite(Number(item.at)) && Number(item.at) > 0 ? Math.round(Number(item.at)) : Date.now(),
         type,
         platform: String(item.platform || 'unknown').slice(0, 24),
         label: String(item.label || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, LABEL_MAX_CHARS),
         addedKeys,
+        // 旧版缺少归属证据的记录只能失效，不能用当前人物倒推出当初的新增归属。
+        owners: creating ? addedKeys.map(key => Store.identityOwner(key)) : (item.owners || []),
       };
     }
 
@@ -2119,9 +2287,71 @@
       return 'a_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     }
 
-    function persist() {
-      try { GM_setValue(STORAGE_KEY, JSON.stringify(entries)); } catch (e) { recordErrorSafe('action.recent.persist', e); }
+    function load(prune = false) {
+      let original, saved;
+      try {
+        original = historyText();
+        const raw = JSON.parse(original);
+        if (!Array.isArray(raw) || raw.length > MAX_ENTRIES) throw new Error('invalid-history');
+        saved = raw.map(item => normalizeEntry(item));
+        if (saved.some(item => !item) || new Set(saved.map(item => item.id)).size !== saved.length) {
+          throw new Error('invalid-history-entry');
+        }
+      } catch (error) {
+        recordErrorSafe('action.recent.read', error);
+        saved = null;
+      }
+      const state = Store.historyState();
+      if (state === 'unknown') return [];
+      const merged = (saved || entries).filter(item => edits.get(item.id) !== null);
+      for (const [id, entry] of edits) {
+        if (!entry) continue;
+        const index = merged.findIndex(item => item.id === id);
+        if (index === -1) merged.unshift(entry);
+        else merged[index] = entry;
+      }
+      // 新记录优先。批量操作中已经删除或易主的身份不再属于原批次。
+      const seen = new Set();
+      let changed = false;
+      entries = merged.filter(entry => {
+        const keys = [], owners = [];
+        entry.addedKeys.forEach((key, i) => {
+          const owner = Store.identityOwner(key);
+          if (!owner || owner !== entry.owners[i] || seen.has(key)) { changed = true; return; }
+          seen.add(key);
+          keys.push(key);
+          owners.push(owner);
+        });
+        entry.addedKeys = keys;
+        entry.owners = owners;
+        return keys.length > 0;
+      }).slice(0, MAX_ENTRIES);
+      for (const [id, handlers] of callbacks) {
+        if (!entries.some(entry => entry.id === id)) {
+          callbacks.delete(id);
+          if (handlers.cancel) handlers.cancel();
+        }
+      }
+      // 被动通知仅刷新内存。只有本页确实修改了名单或历史，才可清理持久记录。
+      if (saved && state === 'current' && (edits.size || (prune && changed))) {
+        try {
+          if (historyText() === original && Store.historyState() === 'current') {
+            GM_setValue(STORAGE_KEY, JSON.stringify(entries));
+            edits.clear();
+          }
+        } catch (error) { recordErrorSafe('action.recent.persist', error); }
+      }
+      return entries;
     }
+
+    Store.onPersist(snapshot => {
+      load(snapshot.reason !== 'external-change');
+    });
+    try {
+      GM_addValueChangeListener(STORAGE_KEY, (_key, _old, _new, remote) => {
+        if (remote) load();
+      });
+    } catch (error) { recordErrorSafe('action.recent.listener', error); }
 
     function platformForKeys(keys) {
       const groups = new Set((keys || []).map((key) => String(key || '').split(':')[0]).filter(Boolean));
@@ -2132,7 +2362,7 @@
 
     // 记录一次人工确认的本地屏蔽写入。addedKeys 为空（全部已存在）时不记录：
     // 撤销按钮必须始终对应一次真实的名单新增。
-    function record(action) {
+    function record(action, handlers) {
       const entry = normalizeEntry({
         id: genRecentId(),
         at: Date.now(),
@@ -2140,16 +2370,26 @@
         platform: action && action.platform,
         label: action && action.label,
         addedKeys: action && action.addedKeys,
-      });
+      }, true);
       if (!entry) return null;
+      if (handlers) callbacks.set(entry.id, handlers);
+      stageEdit(entry.id, entry);
       load();
-      // 同一批 keys 的重复记录只保留最新一条（例如同一入口短时间重复提交）。
-      const fingerprint = entry.addedKeys.slice().sort().join('|');
-      entries = entries.filter((item) => item.addedKeys.slice().sort().join('|') !== fingerprint);
-      entries.unshift(entry);
-      if (entries.length > MAX_ENTRIES) entries.length = MAX_ENTRIES;
-      persist();
       return entry;
+    }
+
+    // 同次人工审核完成后的增强归入原操作，避免撤销后残留后来补入的身份。
+    function extend(id, keys) {
+      const entry = load().find(item => item.id === id);
+      if (!entry) return false;
+      for (const key of normalizeIdentityKeys(keys)) {
+        if (entry.addedKeys.includes(key)) continue;
+        entry.addedKeys.push(key);
+        entry.owners.push(Store.identityOwner(key));
+      }
+      stageEdit(id, entry);
+      load();
+      return true;
     }
 
     function list() {
@@ -2157,16 +2397,15 @@
     }
 
     function remove(id) {
+      if (!load().some(item => item.id === id)) return false;
+      stageEdit(id, null);
       load();
-      const before = entries.length;
-      entries = entries.filter((item) => item.id !== id);
-      if (entries.length !== before) persist();
-      return before !== entries.length;
+      return true;
     }
 
     function clear() {
-      entries = [];
-      persist();
+      for (const entry of load()) stageEdit(entry.id, null);
+      load();
     }
 
     function typeLabel(type) {
@@ -2178,19 +2417,30 @@
     function undoById(id) {
       const entry = load().find((item) => item.id === id);
       if (!entry) return { ok: false, removed: 0 };
-      const removed = Store.removeIdentities(entry.addedKeys);
-      remove(id);
+      const keys = entry.addedKeys.slice();
+      stageEdit(id, null);
+      const handlers = callbacks.get(id);
+      callbacks.delete(id);
+      if (handlers && handlers.cancel) handlers.cancel();
+      if (handlers && handlers.undoScoped) handlers.undoScoped();
+      let removed;
+      if (handlers && handlers.undoLink && keys.length === handlers.linkCount) {
+        handlers.undoLink();
+        removed = keys.filter(key => !Store.identityOwner(key)).length;
+      } else {
+        removed = Store.removeIdentities(keys);
+      }
+      load();
       EventLog.record('action.recent.undo', { type: entry.type, removed }, { immediate: true });
-      return { ok: removed > 0, removed };
+      return { ok: removed > 0, removed, persisted: !Store.hasUnconfirmedWrites() };
     }
 
     function undoLast() {
-      const entriesNow = load();
-      if (!entriesNow.length) return { ok: false, removed: 0 };
-      return undoById(entriesNow[0].id);
+      const latest = load()[0];
+      return latest ? undoById(latest.id) : { ok: false, removed: 0 };
     }
 
-    return { record, list, remove, clear, undoById, undoLast, typeLabel, platformForKeys, maxEntries: MAX_ENTRIES };
+    return { record, extend, list, remove, clear, undoById, undoLast, typeLabel, platformForKeys, maxEntries: MAX_ENTRIES };
   })();
 
   // ====================================================================
@@ -4990,6 +5240,9 @@
     let profileState = null;
     let feedbackState = null;
     let storageError = '';
+    const storedInputs = new Map();
+    const inputErrors = new Set();
+    let inputGeneration = 0;
 
     function clone(value) {
       try { return JSON.parse(JSON.stringify(value)); } catch (e) { return null; }
@@ -5340,24 +5593,61 @@
       };
     }
 
-    function readValue(key) {
-      try {
-        let raw = GM_getValue(key, null);
-        if (typeof raw === 'string') {
-          try { raw = JSON.parse(raw); } catch (e) { return null; }
-        }
-        return raw && typeof raw === 'object' ? raw : null;
-      } catch (e) { return null; }
+    function inputText(key) {
+      const value = GM_getValue(key, undefined);
+      return typeof value === 'string' ? value : JSON.stringify(value);
     }
 
-    function writeValue(key, value) {
+    function inputFailure(key) {
+      inputErrors.add(key);
+      storageError = '本机提示词或反馈读取异常、已变更或尚未保存。请保留本页变更，刷新后核对。';
+      return false;
+    }
+
+    function readValue(key) {
       try {
-        GM_setValue(key, JSON.stringify(value));
-        storageError = '';
+        const text = inputText(key);
+        const raw = text === undefined ? undefined : JSON.parse(text);
+        const object = value => !!value && typeof value === 'object' && !Array.isArray(value);
+        if (raw !== undefined && (!object(raw) || (raw.schemaVersion != null && raw.schemaVersion !== AI_PROMPT_SCHEMA_VERSION)
+          || (key === AI_PROMPT_PROFILE_STORAGE_KEY
+            ? !(object(raw.profile) || (raw.profile === undefined && Array.isArray(raw.blockCriteria)))
+            : !Array.isArray(raw.events) || raw.events.some(event => !normalizeFeedbackEvent(event))))) {
+          throw new Error('invalid-prompt-storage');
+        }
+        storedInputs.set(key, text);
+        inputErrors.delete(key);
+        if (!inputErrors.size) storageError = '';
+        return raw;
+      } catch (error) {
+        inputFailure(key);
+        return null;
+      }
+    }
+
+    function matchesInput(key) {
+      try {
+        if (storedInputs.has(key) && inputText(key) === storedInputs.get(key)) return true;
+      } catch (error) { return inputFailure(key); }
+      return inputFailure(key);
+    }
+
+    function inputCheckpoint() {
+      return !inputErrors.size && matchesInput(AI_PROMPT_PROFILE_STORAGE_KEY) && matchesInput(AI_PROMPT_FEEDBACK_STORAGE_KEY)
+        ? inputGeneration : null;
+    }
+
+    function writeValue(key, value, rollback = false) {
+      if (!matchesInput(key) || (rollback ? inputErrors.has(key) : inputErrors.size)) return false;
+      try {
+        const text = JSON.stringify(value);
+        GM_setValue(key, text);
+        storedInputs.set(key, text);
+        inputGeneration++;
+        if (!inputErrors.size) storageError = '';
         return true;
       } catch (e) {
-        storageError = 'AI 提示词本地存储写入失败';
-        return false;
+        return inputFailure(key);
       }
     }
 
@@ -5372,7 +5662,7 @@
       if (profileState) return profileState;
       const raw = readValue(AI_PROMPT_PROFILE_STORAGE_KEY);
       profileState = raw ? normalizeProfileState(raw) : normalizeProfileState({ profile: defaultProfile() });
-      if (!raw) writeValue(AI_PROMPT_PROFILE_STORAGE_KEY, profileState);
+      if (raw === undefined) writeValue(AI_PROMPT_PROFILE_STORAGE_KEY, profileState);
       return profileState;
     }
 
@@ -5380,7 +5670,7 @@
       if (feedbackState) return feedbackState;
       const raw = readValue(AI_PROMPT_FEEDBACK_STORAGE_KEY);
       feedbackState = normalizeFeedbackState(raw || {});
-      if (!raw) writeValue(AI_PROMPT_FEEDBACK_STORAGE_KEY, feedbackState);
+      if (raw === undefined) writeValue(AI_PROMPT_FEEDBACK_STORAGE_KEY, feedbackState);
       return feedbackState;
     }
 
@@ -5834,7 +6124,7 @@
         return { ok: false, persisted: false, error: storageError || 'AI 提示词配置写入失败' };
       }
       if (!writeValue(AI_PROMPT_FEEDBACK_STORAGE_KEY, nextFeedback)) {
-        if (oldProfile) writeValue(AI_PROMPT_PROFILE_STORAGE_KEY, oldProfile);
+        if (oldProfile) writeValue(AI_PROMPT_PROFILE_STORAGE_KEY, oldProfile, true);
         return { ok: false, persisted: false, error: storageError || '反馈账本写入失败' };
       }
       profileState = nextProfile;
@@ -5878,7 +6168,7 @@
       const nextFeedback = withRevision(feedback);
       if (!writeValue(AI_PROMPT_PROFILE_STORAGE_KEY, nextProfile)) throw new Error(storageError || '提示词配置写入失败');
       if (!writeValue(AI_PROMPT_FEEDBACK_STORAGE_KEY, nextFeedback)) {
-        if (oldProfile) writeValue(AI_PROMPT_PROFILE_STORAGE_KEY, oldProfile);
+        if (oldProfile) writeValue(AI_PROMPT_PROFILE_STORAGE_KEY, oldProfile, true);
         throw new Error(storageError || '反馈账本写入失败');
       }
       profileState = nextProfile;
@@ -5934,10 +6224,11 @@
     // 不支持该监听时保持原有行为。
     try {
       for (const key of [AI_PROMPT_PROFILE_STORAGE_KEY, AI_PROMPT_FEEDBACK_STORAGE_KEY]) {
-        GM_addValueChangeListener(key, () => {
+        GM_addValueChangeListener(key, (_name, _before, _after, remote) => {
+          if (remote === false) return;
+          inputGeneration++;
           profileState = null;
           feedbackState = null;
-          storageError = '';
           notify('external-change', { key });
         });
       }
@@ -5953,6 +6244,7 @@
       deleteFeedback,
       getFeedback,
       syncState,
+      inputCheckpoint,
       applySyncState,
       recomputePersonalization,
       acceptPreference,
@@ -5994,11 +6286,9 @@
     const ENVELOPE_FORMAT = 'omniblock.sync-envelope';
     const SCHEMA = 1;
     const DATA_KEY = 'omniblock:data:v1';
-    const PROFILE_KEY = 'omniblock:ai-prompt-profile:v1';
-    const FEEDBACK_KEY = 'omniblock:ai-feedback:v1';
     const DEVICE_ID_KEY = 'omniblock:sync-device-id:v1';
     const AUTH_KEY = 'omniblock:sync-auth:v1';
-    const LOCAL_STATE_KEY = 'omniblock:sync-local:v1';
+    const LOCAL_STATE_KEY = SYNC_LOCAL_STORAGE_KEY;
     const ENDPOINT_KEY = 'omniblock:sync-endpoint:v1';
     const KDF_ITERATIONS = 310000;
     const MIN_PASSPHRASE_LENGTH = 8;
@@ -6521,6 +6811,20 @@
       return { data, promptProfile: prompt.promptProfile, feedbackState: prompt.feedbackState };
     }
 
+    // 状态页可宽容读取历史，但真正同步不得从异常基线重新计时或抹掉删除记录。
+    function readSyncBaseline() {
+      const raw = GM_getValue(LOCAL_STATE_KEY, undefined);
+      if (raw === undefined) return { text: undefined, document: null };
+      const state = parseStored(raw);
+      const doc = state?.version === 1 && normalizeDocument(state.document);
+      if (!doc || Object.entries(state.document.records).some(([name, records]) =>
+        !NAMESPACES.includes(name) || !plainObject(records) ||
+        Object.keys(records).some(key => !Object.prototype.hasOwnProperty.call(doc.records[name] || {}, key)))) {
+        throw new SyncError('storage', 'sync-baseline-invalid');
+      }
+      return { text: typeof raw === 'string' ? raw : JSON.stringify(raw), document: doc };
+    }
+
     function syncStatus() {
       const auth = getAuth();
       const local = localState();
@@ -6549,19 +6853,39 @@
       lastError = '';
       notify({ type: 'sync-start' });
       try {
+        const checkpoint = Store.syncCheckpoint();
+        if (checkpoint === null) throw new SyncError('storage', 'sync-local-changed');
         const id = deviceId();
-        const previous = localState().document;
-        const local = documentFromState(currentState(), previous, id);
+        const state = currentState();
+        const promptCheckpoint = PromptSystem.inputCheckpoint();
+        if (promptCheckpoint === null) throw new SyncError('storage', 'sync-local-changed');
+        let baseline;
+        try { baseline = readSyncBaseline(); }
+        catch (error) { throw new SyncError('storage', 'sync-baseline-invalid'); }
+        const checkLocal = () => {
+          try {
+            const currentAuth = getAuth();
+            const raw = GM_getValue(LOCAL_STATE_KEY, undefined);
+            if (Store.syncCheckpoint() === checkpoint && PromptSystem.inputCheckpoint() === promptCheckpoint
+                && currentAuth?.accountId === auth.accountId && currentAuth.accessToken === auth.accessToken
+                && endpoint === getEndpoint() && baseline.text === (typeof raw === 'string' ? raw : JSON.stringify(raw))) return;
+          } catch (error) { throw new SyncError('storage', 'sync-local-changed'); }
+          throw new SyncError('storage', 'sync-local-changed');
+        };
+        const local = documentFromState(state, baseline.document, id);
+        checkLocal();
         let candidate = local;
         let conflicts = 0;
         let written = null;
         for (let attempt = 0; attempt <= 3; attempt++) {
+          if (attempt) checkLocal();
           const remote = await readRemote(endpoint, auth.accessToken);
           if (remote.blob) {
             const remoteDocument = await decryptEnvelope(remote.blob, secret, auth.accountId);
             candidate = mergeDocuments(candidate, remoteDocument, id);
           }
           const blob = await encryptDocument(candidate, secret, auth.accountId);
+          checkLocal();
           try {
             written = await putRemote(endpoint, auth.accessToken, remote.revision, blob);
             break;
@@ -6577,7 +6901,8 @@
         }
         if (!written) throw new SyncError('conflict', 'sync-conflict-retry-exhausted', { conflicts });
         const materialized = materializeDocument(candidate);
-        const oldState = currentState();
+        checkLocal();
+        const oldState = state;
         const appliedData = Store.applySyncState(materialized.data);
         if (!appliedData.ok || appliedData.persisted === false) {
           throw new SyncError('storage', 'sync-local-data-storage-failed');
@@ -8716,7 +9041,7 @@
       const storage = Store.storageStatus();
       const logs = EventLog.status();
       const backup = Store.backupStatus ? Store.backupStatus() : null;
-      const degraded = !!(storage && storage.degraded);
+      const degraded = !!(storage && (storage.degraded || storage.readError || !storage.persist.lastOk));
       const recentErrors = errors.filter((item) => Date.now() - item.at <= RECENT_WINDOW_MS);
       return { ok: !degraded && !recentErrors.length, storage, logs, backup, errors: errors.slice(), recentErrors, reportFailures };
     }
@@ -8771,13 +9096,7 @@
       else {
         clearDanmakuExemptionsForManualBlock(normalizedKeys);
         const result = Store.addIdentities(normalizedKeys, label, note || reasonFromAnchor(anchorEl));
-        transaction = {
-          result,
-          undo: result.addedKeys.length ? () => {
-            EventLog.record('action.manual.undo', { keyCount: result.addedKeys.length }, { immediate: true });
-            Store.removeIdentities(result.addedKeys);
-          } : null,
-        };
+        transaction = { result };
       }
     } catch (e) {
       EventLog.recordError('ui.confirm.commit', e);
@@ -8800,12 +9119,17 @@
     if (committedKeys.length) {
       // 最近本地屏蔽操作：与撤销 toast 的 undo 使用同一批 keys，保证撤销一致。
       try {
-        RecentActions.record({
+        const action = RecentActions.record({
           type: actionType === 'bulk' || actionType === 'danmaku' || actionType === 'author' ? actionType : 'quick',
           platform: RecentActions.platformForKeys(committedKeys),
           label: String(toastLabel || label || normalizedKeys[0] || ''),
           addedKeys: committedKeys,
-        });
+        }, transaction.result.undo ? { undoLink: transaction.result.undo, linkCount: committedKeys.length } : null);
+        transaction.undo = action ? () => {
+          const undone = RecentActions.undoById(action.id);
+          EventLog.record(action.type === 'bulk' ? 'action.bulk.undo' : 'action.manual.undo', { keyCount: undone.removed }, { immediate: true });
+          return undone;
+        } : null;
       } catch (e) { EventLog.recordError('action.recent.record', e); }
       // 已屏蔽内容样本（OB-RULE-004）：快捷确认按入口锚点回溯正文，只对
       // B站/抖音记录；批量/作品提交点的样本由各自提交点按列表记录，避免
@@ -8899,6 +9223,15 @@
     return clamp(Number.isFinite(seconds) ? Math.round(seconds) : 10, 5, 30) * 1000;
   }
 
+  function undoMessage(result, success, empty) {
+    if (result?.persisted === false) return '仅在本页撤销，未确认落盘。请到设置的「备份与同步」核对并重试保存。';
+    if (result && !result.ok) {
+      if (Store.historyState() === 'unknown') return '名单状态已变化或读取异常，请先保留本页变更并刷新核对。';
+      return empty || '这条操作已失效，未更改名单';
+    }
+    return success;
+  }
+
   function showToast(msg, onUndo) {
     let t = $('#ob-toast');
     if (t) t.remove();
@@ -8909,7 +9242,15 @@
     let undone = false;
     const undoButton = t.querySelector('button');
     if (typeof onUndo !== 'function') undoButton.remove();
-    else undoButton.onclick = () => { if (undone) return; undone = true; EventLog.record('action.undo', { available: true }, { immediate: true }); onUndo(); t.remove(); if (currentScanner) currentScanner.schedule(); };
+    else undoButton.onclick = () => {
+      if (undone) return;
+      undone = true;
+      EventLog.record('action.undo', { available: true }, { immediate: true });
+      const result = onUndo();
+      t.remove();
+      if (result && (result.persisted === false || result.ok === false)) showToast(undoMessage(result));
+      if (currentScanner) currentScanner.schedule();
+    };
     EventLog.record('ui.toast', { hasUndo: typeof onUndo === 'function' }, { immediate: false });
     document.body.appendChild(t);
     setTimeout(() => { if (t.parentNode) t.remove(); }, undoToastDurationMs());
@@ -13853,10 +14194,6 @@
           persisted: results.persisted !== false,
           persistError: results.persistError || '',
         },
-        undo: addedKeys.length ? () => {
-          EventLog.record('action.bulk.undo', { keyCount: addedKeys.length }, { immediate: true });
-          Store.removeIdentities(addedKeys);
-        } : null,
       };
     }, '', toastLabel, actionType === 'danmaku' ? 'danmaku' : 'bulk');
   }
@@ -13976,6 +14313,7 @@
         : '平台显示的评论总数不等于已识别作者数；未加载、虚拟回收或没有可靠身份的评论不会被猜测屏蔽。'
           + '\n确认后只会屏蔽已经可靠识别到的用户。'
           + (result.reason ? '\n原因：' + result.reason : '');
+      warning.textContent += '\n确认后，这些身份会加入本地名单，在其他作品中也会被屏蔽。';
       warning.style.display = loading ? 'none' : 'block';
     }
     if (ok) {
@@ -14071,9 +14409,10 @@
         releaseWorkOperation();
         box.remove(); FloatingDock.release('work-block');
         focusPageAfterOmniBlock('work-commit');
+        let action = null;
         if (addedKeys.length) {
           try {
-            RecentActions.record({
+            action = RecentActions.record({
               type: 'work',
               platform: RecentActions.platformForKeys(addedKeys),
               label: String(result.title || '') + '：' + result.users.length + ' 位已识别用户',
@@ -14086,9 +14425,10 @@
         recordRuleSamples(RecentActions.platformForKeys(addedKeys.length ? addedKeys : allKeys), result.users);
         showToast((persisted ? '已屏蔽当前作品的 ' : '已在本页屏蔽但未确认落盘：') + result.users.length + ' 位已识别用户'
           + (result.partial ? '（结果可能不完整）' : '') + (persisted ? '' : '，请重试或导出备份'),
-          addedKeys.length ? () => {
-            EventLog.record('action.work.undo', { adapter: adapter.id, removed: addedKeys.length }, { immediate: true });
-            Store.removeIdentities(addedKeys);
+          action ? () => {
+            const undone = RecentActions.undoById(action.id);
+            EventLog.record('action.work.undo', { adapter: adapter.id, removed: undone.removed }, { immediate: true });
+            return undone;
           } : null);
         if (currentScanner) currentScanner.schedule();
       } catch (error) {
@@ -17523,14 +17863,16 @@
         return;
       }
       if (result.rejected) { showToast('无法识别可靠身份'); return; }
+      let undo = result.undo;
       if (result.addedKeys && result.addedKeys.length) {
         try {
-          RecentActions.record({
+          const action = RecentActions.record({
             type: 'danmaku',
             platform: RecentActions.platformForKeys(result.addedKeys),
             label: '唯一候选：' + String(candidate.name || '') + '（UID ' + candidate.uid + '）',
             addedKeys: result.addedKeys,
-          });
+          }, { undoLink: result.undo, linkCount: result.addedKeys.length });
+          undo = action ? () => RecentActions.undoById(action.id) : null;
         } catch (e) { EventLog.recordError('action.recent.record', e); }
       }
       // 已屏蔽内容样本（OB-RULE-004）：唯一候选确认有明确弹幕正文，直接记录。
@@ -17539,7 +17881,7 @@
       refreshDmTool();
       scanDmPanels();
       showToast((result.persisted === false ? '已在本页生效但未确认落盘：' : '已拉黑：')
-        + candidate.name + '（UID ' + candidate.uid + '）' + (result.persisted === false ? '，请重试或导出备份' : ''), result.undo || null);
+        + candidate.name + '（UID ' + candidate.uid + '）' + (result.persisted === false ? '，请重试或导出备份' : ''), undo || null);
       if (currentScanner) currentScanner.schedule();
     }
 
@@ -18503,6 +18845,7 @@
     let autoRouteKey = '';
     let autoPendingKey = '';
     let autoRetryCount = 0;
+    let autoBatchesSent = 0;
     let autoContentPending = false;
     const autoAnalyzedRecordIds = new Set();
     // 跨会话的已分析缓存（仅自动模式读写）：记录 ID → 最后分析时间。
@@ -18516,7 +18859,7 @@
     let configSignatureValue = '';
     let generation = 0;
     let analysisSequence = 0;
-    let activeRunCount = 0;
+    let runActive = false;
     let activeRequest = null;
     let activeLoader = null;
     let review = null;
@@ -18613,18 +18956,12 @@
     }
 
     function configSignature() {
-      const transport = aiTransportConfig();
       return JSON.stringify({
         enabled: Store.getSetting('enabled') !== false,
         aiEnabled: Store.getSetting('aiEnabled') === true,
         aiAutoAnalyze: Store.getSetting('aiAutoAnalyze') === true,
-        aiMode: transport.mode,
-        providerUrl: normalizeAIProviderUrl(Store.getSetting('aiProviderUrl')),
-        providerModel: normalizeAIModel(Store.getSetting('aiProviderModel')),
-        factRetrievalMode: normalizeAIFactRetrievalMode(Store.getSetting('aiFactRetrievalMode')),
-        factRetrievalUrl: normalizeAIFactRetrievalUrl(Store.getSetting('aiFactRetrievalUrl')),
-        rules: sanitizeAIRules(Store.getSetting('aiRules')),
-        prompt: PromptSystem.signature(),
+        commentsOnly: Store.getSetting('aiAutoCommentsOnly') === true,
+        analysis: analyzedCacheGeneration(),
       });
     }
 
@@ -18637,8 +18974,9 @@
     function cancelActive(reason) {
       const requestActive = !!activeRequest;
       const loaderActive = !!activeLoader;
-      const hadActive = activeRunCount > 0 || loaderActive || requestActive;
+      const hadActive = runActive || loaderActive || requestActive;
       generation++;
+      runActive = false;
       if (activeLoader) {
         try { activeLoader.abort(); } catch (e) {}
         activeLoader = null;
@@ -18648,7 +18986,7 @@
         activeRequest = null;
       }
       if (reason && hadActive) EventLog.record('ai.analysis.cancel', {
-        reason: String(reason).slice(0, 40), activeRuns: activeRunCount,
+        reason: String(reason).slice(0, 40), activeRuns: 1,
         requestActive, loaderActive,
       });
     }
@@ -18676,10 +19014,11 @@
     // ------------------------------------------------------------------
     function analyzedCacheGeneration() {
       return ruleHash(JSON.stringify({
-        rules: activeRules('').map((rule) => rule.text),
+        rules: activeRules('').map(({ id, text }) => [id, text]),
         prompt: PromptSystem.signature(),
-        providerUrl: normalizeAIProviderUrl(Store.getSetting('aiProviderUrl')),
-        model: normalizeAIModel(Store.getSetting('aiProviderModel')),
+        transport: aiTransportConfig(),
+        factRetrievalMode: normalizeAIFactRetrievalMode(Store.getSetting('aiFactRetrievalMode')),
+        factRetrievalUrl: normalizeAIFactRetrievalUrl(Store.getSetting('aiFactRetrievalUrl')),
       }));
     }
 
@@ -18987,14 +19326,27 @@
       }
     }
 
-    function undoIdentityKeys(keys) {
-      const normalized = normalizeIdentityKeys(keys);
-      const removed = Store.removeIdentities(normalized);
-      if (currentScanner) currentScanner.schedule();
-      return removed;
+    function cancelForUndo(id) {
+      const job = backgroundJobs.get(id);
+      if (!job) return;
+      job.cancelled = true;
+      backgroundJobs.delete(id);
+      if (job.controller) { try { job.controller.abort(); } catch (error) { recordErrorSafe('ai.undo.cancel', error); } }
+      notifyBackgroundChange();
     }
 
-    function createBackgroundJob(groups, baseResults) {
+    function recordReviewAction(keys, tokens, jobId) {
+      if (!keys.length) return null;
+      return RecentActions.record({
+        type: 'ai', platform: RecentActions.platformForKeys(keys),
+        label: 'AI 审核确认', addedKeys: keys,
+      }, {
+        cancel: () => cancelForUndo(jobId),
+        undoScoped: () => ScopedBlocks.remove(tokens),
+      });
+    }
+
+    function createBackgroundJob(groups, baseResults, localTokens) {
       const candidates = (Array.isArray(groups) ? groups : [])
         .filter((group) => group && group.kind === 'danmaku'
           && normalizeIdentityKeys(group.keys).some((key) => /^bili:dmhash:[0-9a-f]{8}$/i.test(key))
@@ -19010,6 +19362,9 @@
         routeKey: routeKey(),
         sessionKey: typeof biliDanmakuSessionKey === 'function' ? biliDanmakuSessionKey() : '',
         groups: candidates,
+        baseOwners: Array.from(hashes, key => [key, Store.identityOwner(key)]),
+        localTokens,
+        action: null,
         total: hashes.size,
         completed: 0,
         linked: 0,
@@ -19066,8 +19421,15 @@
           if (backgroundJobs.get(job.id) === job) { job.cancelled = true; backgroundJobs.delete(job.id); }
           return;
         }
+        if (job.baseOwners.some(([key, owner]) => !owner || Store.identityOwner(key) !== owner)
+          || (job.action && !RecentActions.list().some(entry => entry.id === job.action.id))) {
+          cancelForUndo(job.id);
+          return;
+        }
         const enrichmentResults = Store.addIdentityGroups(prepared.records);
         appendAddedKeys(job.addedKeys, enrichmentResults);
+        if (job.action) RecentActions.extend(job.action.id, job.addedKeys);
+        else job.action = recordReviewAction(job.addedKeys, job.localTokens, job.id);
         job.linked = Number(prepared.linked) || 0;
         job.hashOnly = Number(prepared.hashOnly) || 0;
         const persisted = job.basePersisted && (!enrichmentResults.length || enrichmentResults.persisted !== false);
@@ -19079,7 +19441,7 @@
         }, { immediate: true });
         const detail = '后台补充完成：已关联 ' + job.linked + ' 个 UID，' + job.hashOnly + ' 个保留 hash';
         showToast(persisted ? 'AI 建议已确认，' + detail : 'AI 建议已在本页生效但未确认落盘，' + detail + '，请重试或导出备份',
-          job.addedKeys.length ? () => undoIdentityKeys(job.addedKeys) : null);
+          job.action ? () => RecentActions.undoById(job.action.id) : null);
       } catch (error) {
         const owned = backgroundJobs.get(job.id) === job;
         const expectedPause = owned && (job.pauseRequested || job.resumeRequested)
@@ -19155,12 +19517,11 @@
     function undoBackgroundJob(id) {
       const job = backgroundJobs.get(id);
       if (!job) return false;
-      job.cancelled = true;
-      if (job.controller) { try { job.controller.abort(); } catch (e) {} }
-      backgroundJobs.delete(id);
-      const removed = undoIdentityKeys(job.addedKeys);
-      notifyBackgroundChange();
-      showToast('已撤销本次 AI 屏蔽（移除 ' + removed + ' 个新增身份）');
+      cancelForUndo(id);
+      const result = job.action ? RecentActions.undoById(job.action.id) : null;
+      const removed = result?.removed || 0;
+      if (currentScanner) currentScanner.schedule();
+      showToast(undoMessage(result, '已撤销本次 AI 屏蔽（移除 ' + removed + ' 个新增身份）'));
       EventLog.record('ai.review.uid-enrich.undo', { removed }, { immediate: true });
       return true;
     }
@@ -19280,7 +19641,7 @@
       factCache.set(key, { expiresAt: Date.now() + AI_FACT_CACHE_TTL_MS, result: normalizeAIFactResult(result) });
     }
 
-    async function retrieveFacts(facts, runGeneration) {
+    async function retrieveFacts(facts, stale) {
       const mode = normalizeAIFactRetrievalMode(Store.getSetting('aiFactRetrievalMode'));
       factMetrics.lastMode = mode;
       factMetrics.lastAt = Date.now();
@@ -19317,7 +19678,7 @@
         activeRequest = request;
         try {
           const response = await request.promise;
-          if (runGeneration !== generation || stopped) return { mode, results: new Map(), requested: pending.length, cancelled: true };
+          if (stale()) return { mode, results: new Map(), requested: pending.length, cancelled: true };
           const items = response && Array.isArray(response.items) ? response.items : [];
           const byRequestId = new Map(items.map((item) => [String(item && item.id || ''), normalizeAIFactResult(item)]));
           for (const item of pending) {
@@ -19326,6 +19687,7 @@
             putFactCache(item.key, result);
           }
         } catch (error) {
+          if (stale()) return { mode, results: new Map(), requested: pending.length, cancelled: true };
           factMetrics.errors++;
           for (const item of pending) out.set(item.factId, factFallbackResult());
           EventLog.record('ai.fact-retrieval.error', {
@@ -19553,17 +19915,13 @@
         .filter((ref) => ['title', 'description', 'parent', 'time', 'item'].includes(ref)))).slice(0, 8);
     }
 
-    function explicitlyBlocksUnverified(rules) {
-      return (Array.isArray(rules) ? rules : []).some((rule) => AI_UNVERIFIED_RULE_PATTERN.test(String(rule && rule.text || rule || '')));
-    }
-
     function hasPositiveEvidence(evidence) {
       const text = responseText(evidence, 240);
       if (!text || AI_UNVERIFIED_REASON_PATTERN.test(text)) return false;
       return !/^(?:无|暂无|未知|不详|未提供|没有|无法|n\/a|none|unknown)/i.test(text);
     }
 
-    function shouldDeferAIBlock(item, rules) {
+    function shouldDeferAIBlock(item) {
       const reason = responseText(responseField(item, ['reason', 'explanation']), 240);
       const evidence = responseText(responseField(item, ['evidence', 'evidenceSummary', 'evidence_summary']), 240);
       const claimType = normalizedClaimType(item);
@@ -19582,9 +19940,6 @@
         || (claimType === 'unknown' && ((hasVerificationField && AI_PENDING_VERIFICATION_STATUSES.has(verificationStatus)) || unverifiedReason))
         || (claimType === 'mixed' && AI_PENDING_VERIFICATION_STATUSES.has(verificationStatus) && !ruleMatched);
       if (!factualClaim) return false;
-      // 只有用户明确要求“缺少核查本身也要屏蔽”时，未核查事实才可以
-      // 继续作为候选；“传播谣言/言论非事实”仍然需要正面的矛盾依据。
-      if (explicitlyBlocksUnverified(rules) && ruleMatched && AI_PENDING_VERIFICATION_STATUSES.has(verificationStatus)) return false;
       if (verificationStatus === 'contradicted' && hasPositiveEvidence(evidence)) return false;
       // 当前请求没有检索证据时，不能把内部猜测、空 evidence 或“未提供
       // 来源”变成事实结论；延后不等于允许，也不写入屏蔽名单。
@@ -19630,7 +19985,7 @@
           || (!hasMatchedRuleIds && responseField(item, ['ruleMatched', 'rule_matched']) === false)
         );
         const deferredByVerification = decision === 'block' && (deferredByContext || deferredByRule
-          || (collectFacts && factualClaim ? true : shouldDeferAIBlock(item, rules)));
+          || (collectFacts && factualClaim ? true : shouldDeferAIBlock(item)));
         if (decision !== 'block' || deferredByVerification) {
           if (deferredByVerification && (!factualClaim || deferFacts)) deferred++;
           continue;
@@ -19756,6 +20111,7 @@
 
     function activeRules(pageRule) {
       const promptStatus = PromptSystem.status();
+      if (promptStatus.storageError) return [];
       const profile = PromptSystem.getProfile();
       const rules = [];
       const seen = new Set();
@@ -19880,25 +20236,16 @@
       }
       if (currentScanner) currentScanner.schedule();
       const backgroundJob = globalGroups.length && currentAdapter && currentAdapter.id === 'bilibili'
-        ? createBackgroundJob(globalGroups, baseResults) : null;
+        ? createBackgroundJob(globalGroups, baseResults, localTokens) : null;
       EventLog.record('ai.review.commit', {
         background: !!backgroundJob,
         candidateCount: selected.length, scopedCandidateCount: localCandidates.length,
         globalCandidateCount: globalGroups.length, addedKeyCount: addedKeys.length, persisted: basePersisted,
         basePersisted,
       }, { immediate: true });
-      if (addedKeys.length) {
-        // 最近本地屏蔽操作只记录本次审核直接写入的全局身份；后台 UID 增强
-        // 的补充身份有自己的 toast 撤销，不重复计入。
-        try {
-          RecentActions.record({
-            type: 'ai',
-            platform: RecentActions.platformForKeys(addedKeys),
-            label: 'AI 审核确认：当前作品 ' + localCandidates.length + ' 项，全局新增 ' + addedKeys.length + ' 个身份',
-            addedKeys,
-          });
-        } catch (error) { EventLog.recordError('action.recent.record', error); }
-      }
+      // 只记本次新增的全局身份。后台补充仍归同一操作，局部 token 不写入历史。
+      const action = recordReviewAction(addedKeys, localTokens, backgroundJob && backgroundJob.id);
+      if (backgroundJob) backgroundJob.action = action;
       // 已屏蔽内容样本（OB-RULE-004）：AI 审核确认的候选自带正文文本，按
       // 当前平台记录（最多 20 条）；这仍是用户逐条勾选确认的本地动作。
       recordRuleSamples(
@@ -19907,10 +20254,13 @@
         selected.map((candidate) => ({ text: candidate && candidate.record && candidate.record.text })),
       );
       const undo = () => {
+        if (backgroundJob) cancelForUndo(backgroundJob.id);
         const removedScoped = ScopedBlocks.remove(localTokens);
-        const removedGlobal = undoIdentityKeys(addedKeys);
+        const currentAction = action || (backgroundJob && backgroundJob.action);
+        const result = currentAction ? RecentActions.undoById(currentAction.id) : null;
+        const removedGlobal = result?.removed || 0;
         if (currentScanner) currentScanner.schedule();
-        showToast('已撤销本次 AI 屏蔽（当前作品 ' + removedScoped + ' 项，全局身份 ' + removedGlobal + ' 个）');
+        showToast(undoMessage(result, '已撤销本次 AI 屏蔽（当前作品 ' + removedScoped + ' 项，全局身份 ' + removedGlobal + ' 个）'));
       };
       if (backgroundJob) {
         showToast(basePersisted
@@ -20132,13 +20482,16 @@
     async function run(pageRule, source, options) {
       const runMeta = { id: ++analysisSequence, startedAt: monotonicNow() };
       cancelActive('new-analysis');
-      activeRunCount++;
+      const owner = generation;
+      runActive = true;
       try {
         return await runInternal(pageRule, source, options, runMeta);
       } finally {
-        const wasLastRun = activeRunCount === 1;
-        activeRunCount = Math.max(0, activeRunCount - 1);
-        if (source !== 'auto' && wasLastRun && autoContentPending && !stopped) scheduleAuto(800, true);
+        // 旧运行即使仍在退避等待，也不能占用或释放新一代的运行槽。
+        if (owner === generation) {
+          runActive = false;
+          if (source !== 'auto' && autoContentPending && !stopped) scheduleAuto(800, true);
+        }
       }
     }
 
@@ -20170,11 +20523,15 @@
         return { ok: false, error };
       }
       const runGeneration = generation;
+      // SPA 通知由轮询产生，URL 已切换但尚未收到通知时也不能提交。
+      const runUrl = location.href;
+      const stale = () => stopped || runGeneration !== generation || location.href !== runUrl;
       if (options && options.loadDouyin && currentAdapter.id === 'douyin') {
         try {
           await loadDouyinContent(runGeneration);
+          if (stale()) return { ok: false, error: 'AI 分析已取消' };
         } catch (error) {
-          if (runGeneration !== generation || stopped || error && error.name === 'AbortError') {
+          if (stale() || error && error.name === 'AbortError') {
             return { ok: false, error: 'AI 分析已取消' };
           }
           const message = String(error && error.message || error).slice(0, 160);
@@ -20212,11 +20569,13 @@
         ? allRecords.reduce((count, record) => count
           + ((autoAnalyzedRecordIds.has(record.id) || analyzedCacheHas(record.id)) ? 1 : 0), 0)
         : 0;
-      if (!pendingRecords.length) {
+      const available = AI_AUTO_MAX_BATCHES - autoBatchesSent;
+      if (!pendingRecords.length || (isAutoRun && available <= 0)) {
         const pendingCandidates = isAutoRun ? Array.from(autoCandidates.values()) : [];
         const state = pendingCandidates.length ? 'review' : (allRecords.length ? 'ready' : 'empty');
         setLast({ state, source, records: allRecords.length, analyzed: analyzedBefore, batchIndex: 0, batchCount: 0,
-          batched: false, sampled: false, candidates: pendingCandidates.length, autoCappedRemaining: 0,
+          batched: false, sampled: false, candidates: pendingCandidates.length, autoCappedRemaining: pendingRecords.length,
+          newRecords: pendingRecords.length,
           deferred: Number(last.deferred) || 0, skippedLocal,
           lastError: allRecords.length ? '' : '当前页没有可分析的已观察内容' });
         if (pendingCandidates.length && isAutoRun) renderPendingStatus();
@@ -20226,7 +20585,7 @@
       const batchCount = batches.length;
       // 自动模式每页最多发送 AI_AUTO_MAX_BATCHES 批：其余内容保持未分析，
       // 结束后在状态栏提示用「分析本页」手动续跑；手动分析从不设此上限。
-      const autoBatchLimit = isAutoRun ? Math.min(batchCount, AI_AUTO_MAX_BATCHES) : batchCount;
+      const autoBatchLimit = isAutoRun ? Math.min(batchCount, available) : batchCount;
       const model = transport.model || 'omni-default';
       let analyzed = 0;
       let currentBatch = 0;
@@ -20242,7 +20601,7 @@
       }, { immediate: true });
       try {
         for (let index = 0; index < autoBatchLimit; index++) {
-          if (runGeneration !== generation || stopped) return { ok: false, error: 'AI 分析已取消' };
+          if (stale()) return { ok: false, error: 'AI 分析已取消' };
           currentBatch = index + 1;
           const batch = batches[index];
           setLast({ state: 'loading', source, records: allRecords.length, newRecords: pendingRecords.length,
@@ -20318,10 +20677,10 @@
               } catch (error) {
                 timing.providerMs += elapsedMs(startedAt);
                 if (activeRequest === request) activeRequest = null;
-                if (attempt > 0 || !isRetryableAiError(error) || runGeneration !== generation || stopped) throw error;
+                if (attempt > 0 || !isRetryableAiError(error) || stale()) throw error;
                 timing.providerRetries = (timing.providerRetries || 0) + 1;
                 await new Promise((resolve) => setTimeout(resolve, AI_DIRECT_RETRY_DELAY_MS));
-                if (runGeneration !== generation || stopped) throw error;
+                if (stale()) throw error;
               }
             }
           }
@@ -20330,15 +20689,18 @@
             records: batch,
           });
           const payload = makePayload(batch, prompt);
+          if (stale()) return { ok: false, error: 'AI 分析已取消' };
+          // 按发出的内容批次扣减，失败不退回；同批瞬态重试仍单独计入请求用量。
+          if (isAutoRun) autoBatchesSent++;
           const response = await requestWithRetry(payload, 'AI API', batch.length);
-          if (runGeneration !== generation || stopped) return { ok: false, error: 'AI 分析已取消' };
+          if (stale()) return { ok: false, error: 'AI 分析已取消' };
           const parsedResult = parseCandidates(response, batch, rules,
             factMode === 'off' ? undefined : { collectFacts: true, deferFacts: false });
           let incoming = parsedResult.candidates;
           let batchDeferred = parsedResult.deferred;
           if (factMode !== 'off' && parsedResult.facts.length) {
-            const factLookup = await retrieveFacts(parsedResult.facts, runGeneration);
-            if (factLookup.cancelled || runGeneration !== generation || stopped) return { ok: false, error: 'AI 分析已取消' };
+            const factLookup = await retrieveFacts(parsedResult.facts, stale);
+            if (factLookup.cancelled || stale()) return { ok: false, error: 'AI 分析已取消' };
             const factEvidence = parsedResult.facts.map((fact) => ({
               id: fact.id,
               result: factLookup.results.get(fact.id) || factFallbackResult(),
@@ -20353,7 +20715,7 @@
                 factEvidence,
               });
               const verificationResponse = await requestWithRetry(makePayload(factRecords, verificationPrompt), 'AI API', factRecords.length);
-              if (runGeneration !== generation || stopped) return { ok: false, error: 'AI 分析已取消' };
+              if (stale()) return { ok: false, error: 'AI 分析已取消' };
               verificationResult = parseCandidates(verificationResponse, factRecords, rules);
               if (factMode === 'canary') incoming = mergeAICandidates(incoming, verificationResult.candidates);
             }
@@ -20370,29 +20732,24 @@
           }
           deferred += batchDeferred;
           candidates = mergeAICandidates(candidates, incoming);
-          if (source === 'auto') for (const candidate of candidates) autoCandidates.set(candidate.id, candidate);
+          if (isAutoRun) {
+            // 仅记成功批次。后续批次失败时，不浪费剩余预算重发已完成的内容。
+            for (const candidate of candidates) autoCandidates.set(candidate.id, candidate);
+            for (const record of batch) autoAnalyzedRecordIds.add(record.id);
+            recordAnalyzedRecordIds(batch.map(record => record.id));
+          }
           analyzed += batch.length;
           setLast({ state: 'loading', source, records: allRecords.length, newRecords: pendingRecords.length,
             analyzed: analyzedBefore + analyzed,
             batchIndex: currentBatch, batchCount, batched: batchCount > 1, sampled: false,
             candidates: candidates.length, deferred, lastError: '' });
         }
-        if (runGeneration !== generation || stopped) return { ok: false, error: 'AI 分析已取消' };
-        // 已分析记账只在全部成功批次完成后统一进行（与会话内 Set 既有语义
-        // 一致）：取消或中途失败的运行不记账，下次自动运行会重发这些内容。
-        // 持久缓存同样只记本次实际发送的记录，且只服务自动模式。
-        const processedRecords = isAutoRun
-          ? batches.slice(0, autoBatchLimit).reduce((all, batch) => all.concat(batch), [])
-          : [];
+        if (stale()) return { ok: false, error: 'AI 分析已取消' };
         // 上限提示按“未分析的记录条数”计（不是批数）：这些内容本轮没有被
         // 发送，也没有进入任何已分析记账，等待手动「分析本页」处理。
         const autoCappedRemaining = isAutoRun
-          ? Math.max(0, pendingRecords.length - processedRecords.length)
+          ? Math.max(0, pendingRecords.length - analyzed)
           : 0;
-        if (isAutoRun) {
-          for (const record of processedRecords) autoAnalyzedRecordIds.add(record.id);
-          if (processedRecords.length) recordAnalyzedRecordIds(processedRecords.map((record) => record.id));
-        }
         setLast({ state: candidates.length ? 'review' : 'ready', source, records: allRecords.length,
           newRecords: pendingRecords.length, analyzed: analyzedBefore + analyzed,
           batchIndex: autoBatchLimit, batchCount: autoBatchLimit, batched: autoBatchLimit > 1,
@@ -20412,7 +20769,7 @@
         }
         return { ok: true, candidates };
       } catch (error) {
-        if (runGeneration !== generation || stopped) return { ok: false, error: 'AI 分析已取消' };
+        if (stale()) return { ok: false, error: 'AI 分析已取消' };
         const message = String(error && error.message || error).slice(0, 160);
         setLast({ state: 'error', source, records: allRecords.length, newRecords: pendingRecords.length,
           analyzed: analyzedBefore + analyzed,
@@ -20431,9 +20788,9 @@
     function noteAutoContentChanged() {
       autoContentPending = true;
       // 自动分析本身可能正处于两个网络批次之间，此时 activeRequest 会暂时为
-      // null；用 activeRunCount 保护所有分析运行，等它完成后再排一个合并后的
+      // null；用 runActive 保护当前分析运行，等它完成后再排一个合并后的
       // 增量批次，避免手动分析的批次间隙被自动分析抢占。
-      if (!activeRunCount && !activeRequest && !activeLoader) scheduleAuto(800, true);
+      if (!runActive && !activeRequest && !activeLoader) scheduleAuto(800, true);
     }
 
     function scheduleAuto(delay = 1200, force = false) {
@@ -20449,7 +20806,7 @@
         autoTimerCancel = () => {};
         autoPendingKey = '';
         if (stopped || !PageLifecycle.isVisible() || (!force && autoRouteKey === key)) return;
-        if (activeRunCount || activeRequest || activeLoader) {
+        if (runActive || activeRequest || activeLoader) {
           autoContentPending = true;
           return;
         }
@@ -20457,7 +20814,9 @@
         // true，并在本次运行结束后合并为下一次有界增量分析。
         autoContentPending = false;
         const runPromise = run('', 'auto');
+        const owner = generation;
         runPromise.then((result) => {
+          if (owner !== generation || stopped) return;
           // 评论/弹幕经常晚于首屏挂载。空采样只允许有限次重试，避免把低频
           // 自动分析变成轮询；拿到内容后再把当前路由标记为已分析。
           if (result && result.ok && result.empty && routeKey() === key && autoRetryCount < 3) {
@@ -20477,50 +20836,49 @@
       }, delay);
     }
 
+    function invalidateAnalysis(reason, newPage = false) {
+      cancelAutoTimer();
+      cancelActive(reason);
+      autoRouteKey = '';
+      autoRetryCount = 0;
+      if (newPage) autoBatchesSent = 0;
+      if (newPage || reason === 'disabled') cancelBackgroundJobs(reason);
+      clearAutoAnalysis();
+      factCache.clear();
+      closeReview(reason, true);
+      setLast({ state: reason === 'disabled' ? 'disabled' : 'idle', source: '', records: 0,
+        newRecords: 0, analyzed: 0, batchIndex: 0, batchCount: 0, batched: false, sampled: false,
+        candidates: 0, deferred: 0, skippedLocal: 0, autoCappedRemaining: 0, lastError: '' });
+    }
+
+    function refreshConfig(reason) {
+      const next = configSignature();
+      if (next === configSignatureValue) { emit(); return; }
+      configSignatureValue = next;
+      const disabled = !Store.getSetting('aiEnabled') || Store.getSetting('enabled') === false;
+      syncAnalyzedCacheGeneration();
+      invalidateAnalysis(disabled ? 'disabled' : reason);
+      if (!disabled) scheduleAuto(500);
+    }
+
     function start() {
       if (started || stopped) return;
       started = true;
       configSignatureValue = configSignature();
       loadAnalyzedCache();
-      subscriptions.push(Store.onChange(() => {
-        const next = configSignature();
-        const changed = next !== configSignatureValue;
-        configSignatureValue = next;
-        if (!Store.getSetting('aiEnabled') || Store.getSetting('enabled') === false) {
-          cancelAutoTimer(); cancelActive('disabled'); cancelBackgroundJobs('disabled'); clearAutoAnalysis(); factCache.clear(); closeReview('disabled', true);
-          setLast({ state: 'disabled', deferred: 0, lastError: '' });
-        } else if (changed) {
-          autoRouteKey = '';
-          autoRetryCount = 0;
-          syncAnalyzedCacheGeneration();
-          clearAutoAnalysis(); factCache.clear();
-          closeReview('settings-changed', true);
-          scheduleAuto(500);
-        }
-        emit();
-      }));
+      subscriptions.push(Store.onChange(() => refreshConfig('settings-changed')));
       subscriptions.push(PromptSystem.onChange((event) => {
         // 反馈记录只影响后续 prompt，不重启当前页面分析；修改有效 profile
         // 才需要让自动分析重新取样，避免理由登记造成请求循环。
-        if (!event || (event.type !== 'profile' && event.type !== 'personalization')) return;
+        if (!event || !['profile', 'personalization', 'external-change'].includes(event.type)) return;
         if (event.type === 'personalization' && event.effectiveChanged !== true) {
           emit();
           return;
         }
-        syncAnalyzedCacheGeneration();
-        autoRouteKey = '';
-        autoRetryCount = 0;
-        clearAutoAnalysis();
-        closeReview('prompt-profile-changed', true);
-        scheduleAuto(500);
-        emit();
+        refreshConfig('prompt-profile-changed');
       }));
       subscriptions.push(PageRouteSignals.subscribe(() => {
-        autoRouteKey = '';
-        autoRetryCount = 0;
-        clearAutoAnalysis(); factCache.clear();
-        cancelBackgroundJobs('route-change');
-        closeReview('route-change', true);
+        invalidateAnalysis('route-change', true);
         scheduleAuto(1200);
       }));
       subscriptions.push(PageMutationSignals.subscribe((records, adapterId) => {
@@ -20536,12 +20894,7 @@
             && !!currentAdapter.aiContentChanged(records);
         } catch (e) {}
         if (sessionChanged) {
-          autoRouteKey = '';
-          autoRetryCount = 0;
-          clearAutoAnalysis();
-          cancelActive('content-session-change');
-          cancelBackgroundJobs('content-session-change');
-          closeReview('content-session-change', true);
+          invalidateAnalysis('content-session-change', true);
           scheduleAuto(800, true);
           return;
         }
@@ -21746,7 +22099,7 @@
       });
       EventLog.record('settings.ai-prompt.save', { persisted: !!result.persisted }, { immediate: true });
       refreshPromptProfile(); refreshStatus();
-      showToast(result.persisted ? '提示词配置已保存' : '提示词配置已在本页生效但未确认落盘');
+      showToast(result.persisted ? '提示词配置已保存' : '提示词未确认保存，已暂停分析。请先保留本页变更，刷新后核对');
     };
     query('#ob-ai-prompt-recompute').onclick = () => {
       const result = AI.prompt.recomputePersonalization();
@@ -21930,6 +22283,7 @@
           <label style="display:block;margin-top:8px"><input type="checkbox" id="ob-local-backup" checked> 自动保留本地快照（最近 5 份）</label>
           <div id="ob-backup-status" style="color:#999;font-size:12px;margin-top:5px"></div>
           <div id="ob-storage-status" style="color:#999;font-size:12px;margin-top:5px"></div>
+          <button id="ob-retry-write" type="button" hidden>重试保存本页名单和设置</button>
 
           <h4>账户同步（客户端加密）</h4>
           <p class="ob-sync-intro">同步名单、设置、AI 提示词和反馈。只有你点击“立即同步（合并）”时才访问同步服务；服务器只保存客户端加密文档，不能读取正文。账户密码和同步口令只在本次操作的内存中使用，API Key、登录令牌、运行日志、本地快照和浏览器登录态不会上传。首次填写新的服务域名时，Tampermonkey 可能显示跨源权限提示；不要把密码或同步口令写进导出文件。</p>
@@ -22063,9 +22417,8 @@
     const undoLastButton = panel.querySelector('#ob-undo-last');
     if (undoLastButton) undoLastButton.onclick = () => {
       const result = RecentActions.undoLast();
-      showToast(result.ok ? `已撤销 ${result.removed} 项` : '没有可撤销的本地屏蔽');
-      renderBlocklist();
-      renderRecentActions();
+      showToast(undoMessage(result, `已撤销 ${result.removed} 项`, '没有可撤销的本地屏蔽'));
+      refresh();
       if (currentScanner) currentScanner.schedule();
     };
 
@@ -22081,10 +22434,12 @@
       const backup = snapshot.backup || {};
       const logs = snapshot.logs || {};
       const recent = snapshot.recentErrors || [];
-      const warn = !!(storage.degraded || (backup && (backup.corrupted || backup.error)));
-      el.dataset.state = storage.degraded ? 'bad' : (warn ? 'warn' : 'ok');
+      const storageWarning = storage.degraded ? '只读降级' : storage.readError ? '主名单读取异常，已暂停保存'
+        : storage.persist?.externalConflict ? '跨页冲突，已暂停保存' : storage.persist?.lastOk === false ? '未能保存' : '';
+      const warn = !!(backup && (backup.corrupted || backup.error));
+      el.dataset.state = storageWarning ? 'bad' : (warn ? 'warn' : 'ok');
       const lines = [
-        '存储：' + (storage.degraded ? '只读降级' : '正常') + ' · 日志：' + (logs.events || 0) + ' 条 / ' + Math.ceil((logs.chars || 0) / 1024) + ' KiB',
+        '存储：' + (storageWarning || '正常') + ' · 日志：' + (logs.events || 0) + ' 条 / ' + Math.ceil((logs.chars || 0) / 1024) + ' KiB',
         '备份：' + (backup.corrupted ? '读取异常' : (backup.error || '正常')) + ' · 最近错误：' + recent.length,
       ];
       if (recent.length) {
@@ -22157,8 +22512,10 @@
         'offline:sync-request-timeout': '同步服务请求超时，请稍后重试。',
         'server:sync-server-error': '同步服务返回错误，请检查服务状态。',
         'server:sync-remote-state-invalid': '同步服务返回的数据格式无效，未应用本机状态。',
+        'storage:sync-local-changed': '本机数据、账户发生变化或存储异常，已停止继续合并。请保留本页变更，刷新核对后重试。',
+        'storage:sync-baseline-invalid': '本机同步记录无法读取或版本不兼容，已保留原文并暂停同步。请先备份并核对存储。',
         'storage:sync-local-data-storage-failed': '同步结果已在服务端处理，但本机名单未确认落盘；请先导出本机备份后重试。',
-        'storage:sync-local-prompt-storage-failed': '同步结果未完整写入本机提示词状态；本机名单已回退，请重试。',
+        'storage:sync-local-prompt-storage-failed': '同步结果未完整写入本机提示词，已尝试恢复原名单。请保留本页变更并核对名单后重试。',
         'storage:sync-local-state-storage-failed': '同步结果已写入服务端和本机状态，但本机同步游标保存失败；下次同步会重新合并。',
         'busy:sync-already-running': '同步正在进行，请等待当前操作完成。',
       };
@@ -22432,9 +22789,8 @@
         undoBtn.textContent = '撤销';
         undoBtn.onclick = () => {
           const result = RecentActions.undoById(entry.id);
-          showToast(result.ok ? '已撤销：移除 ' + result.removed + ' 个身份' : '该记录的身份已不在名单中，无需撤销');
-          renderRecentActions();
-          renderBlocklist();
+          showToast(undoMessage(result, '已撤销，移除 ' + result.removed + ' 个身份'));
+          refresh();
           if (currentScanner) currentScanner.schedule();
         };
         row.append(main, undoBtn);
@@ -22463,30 +22819,37 @@
       const backupStatus = panel.querySelector('#ob-backup-status');
       const storage = Store.storageStatus();
       const storageStatus = panel.querySelector('#ob-storage-status');
+      panel.querySelector('#ob-retry-write').hidden = !storage.persist.pendingLocalWrite || storage.degraded
+        || !!storage.readError || storage.persist.externalConflict;
       const degradedBanner = panel.querySelector('#ob-degraded-banner');
+      const missingMain = storage.readError === 'main-storage-missing';
       // OB-STORE-001：degraded 警示在面板顶部持续显示（面板每次打开都重建，
       // 不能被关闭；可关闭的浮条在 mountDegradedNotice，两者语义不同）。
       if (degradedBanner) {
-        degradedBanner.style.display = storage.degraded ? '' : 'none';
-        if (storage.degraded) {
-          degradedBanner.textContent = STORAGE_DEGRADED_NOTICE
-            + '。存储恢复后刷新页面即可读回真实名单与设置。';
-        }
+        degradedBanner.style.display = storage.degraded || storage.readError || storage.persist.externalConflict ? '' : 'none';
+        degradedBanner.textContent = storage.degraded ? STORAGE_DEGRADED_NOTICE + '。存储恢复后刷新页面即可读回真实名单与设置。'
+          : missingMain ? '主名单缺失，已暂停保存和同步。请先保留本页变更，刷新核对后恢复最近的非空快照，或导入可信的非空 JSON 备份。'
+          : storage.readError ? '主名单读取异常，本页可能不完整。已暂停保存、快照和同步。保留原备份，存储恢复后刷新页面。'
+          : '其他标签页已修改名单，本页暂停保存和同步。先另存本页变更，刷新后核对并按需合并。';
       }
       backupToggle.checked = s.localBackupEnabled;
-      restoreBackup.disabled = backup.count < 2;
+      restoreBackup.textContent = missingMain ? '恢复最近的非空快照' : '恢复上一份快照';
+      restoreBackup.disabled = (missingMain ? !backup.hasNonempty : backup.count < 2 || !!storage.readError)
+        || backup.corrupted || storage.degraded
+        || storage.persist.pendingLocalWrite || storage.persist.externalConflict;
       backupStatus.textContent = backup.error
         || (backup.count ? ('已保留 ' + backup.count + '/' + backup.retention + ' 份本地快照，最新：' + new Date(backup.latestAt).toLocaleString()) : '尚无本地快照，将在下一次名单变更时建立');
-      storageStatus.dataset.level = storage.degraded ? 'critical' : storage.level;
+      storageStatus.dataset.level = storage.degraded || storage.readError || storage.persist.externalConflict ? 'critical' : storage.level;
       storageStatus.style.color = storage.degraded || (storage.persist && (storage.persist.lastOk === false || storage.persist.externalConflict))
         ? '#c62828' : (storage.level === 'critical' ? '#c62828' : (storage.level === 'warning' ? '#b26a00' : '#999'));
       // degraded 时不再展示“主名单：0 人”之类的空态统计（那不是用户真实名单），
       // 只展示降级警示本身。
       storageStatus.textContent = storage.degraded ? STORAGE_DEGRADED_NOTICE + '。'
+        : storage.readError ? '无法确认本机主名单，已保护原数据。请勿用本页导出替换原备份。'
         : '主名单：' + storage.persons + ' 人、' + storage.identities + ' 个身份，序列化约 '
         + (storage.chars / (1024 * 1024)).toFixed(2) + ' MiB。'
         + (storage.persist && storage.persist.externalConflict
-          ? ' 检测到其他标签页变更；本页有未确认写入，已保留当前内存状态，请先导出并重试。'
+          ? ' 其他页面已修改名单，本页变更未保存。请先单独导出，刷新后核对差异。'
           : (storage.persist && storage.persist.lastOk === false
           ? ' 上次主名单写入失败，本页内存状态未确认落盘；请重试或导出备份。'
           : (storage.level === 'critical'
@@ -22544,6 +22907,11 @@
       if (e.target.checked) Store.ensureLocalBackup();
       refresh();
     };
+    panel.querySelector('#ob-retry-write').onclick = () => {
+      const saved = Store.retryPendingWrite();
+      refresh();
+      showToast(saved ? '本页名单和设置已保存' : '重试未确认落盘，请先保留本页变更，刷新核对后再试');
+    };
     panel.querySelector('#ob-export').onclick = () => {
       EventLog.record('action.backup.export', { source: 'settings' }, { immediate: true });
       const blob = new Blob([Store.exportJSON()], { type: 'application/json' });
@@ -22554,10 +22922,13 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     };
     panel.querySelector('#ob-restore-backup').onclick = async () => {
-      if (Store.backupStatus().count < 2) { showToast('暂无可恢复的上一份快照'); return; }
-      if (!(await showOBConfirm('恢复上一份本地快照？当前状态会先保留为新的快照。', { title: '恢复上一份快照', okText: '恢复' }))) return;
+      const missing = Store.storageStatus().readError === 'main-storage-missing';
+      if (!missing && Store.backupStatus().count < 2) { showToast('暂无可恢复的上一份快照'); return; }
+      const question = missing ? '用最近的非空快照重建本机名单和设置？恢复后请先核对，再决定是否同步。'
+        : '恢复上一份本地快照？当前状态会先保留为新的快照。';
+      if (!(await showOBConfirm(question, { title: missing ? '恢复缺失的名单' : '恢复上一份快照', okText: '恢复' }))) return;
       try {
-        const result = Store.restorePreviousBackup();
+        const result = Store.restorePreviousBackup(missing);
         EventLog.record('action.backup.restore', { ok: result.persisted !== false, identities: result.identities }, { immediate: true });
         refresh(); refreshQuickBlock(); refreshBulkBlock();
         if (currentScanner) currentScanner.schedule();
@@ -22571,9 +22942,13 @@
     file.onchange = () => {
       const f = file.files[0]; if (!f) return;
       const reader = new FileReader();
-      reader.onload = () => {
+      reader.onload = async () => {
         try {
-          const result = Store.importJSON(String(reader.result));
+          const recoverMissing = Store.storageStatus().readError === 'main-storage-missing';
+          if (recoverMissing && !(await showOBConfirm('用所选 JSON 备份重建缺失的本机名单和设置？请先确认文件可信且完整。', {
+            title: '恢复缺失的名单', okText: '恢复',
+          }))) { file.value = ''; return; }
+          const result = Store.importJSON(String(reader.result), { recoverMissing });
           EventLog.record('action.backup.import', { ok: result.persisted !== false, identities: result.identities, skipped: result.skipped }, { immediate: true });
           refresh(); refreshQuickBlock(); refreshBulkBlock();
           if (currentScanner) currentScanner.schedule();
@@ -22606,7 +22981,7 @@
   try {
     GM_registerMenuCommand('撤销上一次本地屏蔽', () => {
       const result = RecentActions.undoLast();
-      showToast(result.ok ? `已撤销 ${result.removed} 项` : '没有可撤销的本地屏蔽');
+      showToast(undoMessage(result, `已撤销 ${result.removed} 项`, '没有可撤销的本地屏蔽'));
       if (currentScanner) currentScanner.schedule();
     }, 'z');
   } catch (e) { EventLog.recordError('ui.menu.undo-last', e); }

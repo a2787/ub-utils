@@ -63,7 +63,10 @@ window.GM_xmlhttpRequest = (opts) => {
 };
 window.GM_openInTab = (url) => { window.__openInTab = window.__openInTab || []; window.__openInTab.push(url); };
 `;
-fs.writeFileSync(path.join(ROOT, 'test', '_initscript.js'), SHIM + '\nwindow.__OB_TEST_HOOKS__="omniblock-test-only";\n' + USERSCRIPT + '\n//# sourceURL=omniblock-injected.js');
+const noArtifacts = process.argv.includes('--no-artifacts');
+const initScript = SHIM + '\nwindow.__OB_TEST_HOOKS__="omniblock-test-only";\n' + USERSCRIPT + '\n//# sourceURL=omniblock-injected.js';
+const initPath = path.join(ROOT, 'test', '_initscript.js');
+if (!noArtifacts) fs.writeFileSync(initPath, initScript, 'utf8');
 
 // 2) 测试页：模拟 B站 评论区（评论在 Shadow DOM 内），并额外加一个"双层嵌套影子"的 Frank(666)
 const FIXTURE = `<!doctype html><html><head><meta charset="utf-8"><title>B站测试页</title></head>
@@ -158,7 +161,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: FIXTURE });
   });
 
-  await page.addInitScript({ path: path.join(ROOT, 'test', '_initscript.js') });
+  await page.addInitScript(noArtifacts ? { content: initScript } : { path: initPath });
   await page.goto('https://www.bilibili.com/test', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !!window.OB && !!document.getElementById('ob-gear'), null, { timeout: 8000 }).catch(() => {});
   await sleep(1300);
@@ -308,7 +311,7 @@ window.__OB_EXTENSION_READY__ = () => new Promise((resolve) => setTimeout(resolv
   })()`);
   (b.alice && b.carol) ? report.pass.push('B 未拉黑者初始可见：Alice/Carol 正常') : report.fail.push('B 未拉黑者异常：' + JSON.stringify(b));
 
-  await page.screenshot({ path: path.join(ROOT, 'test', '_shot_1_load.png'), fullPage: true });
+  if (!noArtifacts) await page.screenshot({ path: path.join(ROOT, 'test', '_shot_1_load.png'), fullPage: true });
 
   // C. 右键必须交还页面（OB-CTX-001）：即使命中 B站评论条目（含 Shadow DOM），
   // 也不得 preventDefault 或弹出插件的 #ob-ctx 菜单；身份解析能力不受影响。
@@ -361,7 +364,7 @@ window.__OB_EXTENSION_READY__ = () => new Promise((resolve) => setTimeout(resolv
     ? report.pass.push('D 拉黑全流程：原生菜单快捷入口确认后 Carol 已隐藏且进名单')
     : report.fail.push('D 拉黑流程失败：' + JSON.stringify(d));
 
-  await page.screenshot({ path: path.join(ROOT, 'test', '_shot_2_after_block.png'), fullPage: true });
+  if (!noArtifacts) await page.screenshot({ path: path.join(ROOT, 'test', '_shot_2_after_block.png'), fullPage: true });
 
   // E. 设置面板：出现且含"抖音连续跳过上限"(skipCap) 与 "检查更新"按钮
   const e = await page.evaluate(`(async () => {
@@ -707,7 +710,7 @@ window.__OB_EXTENSION_READY__ = () => new Promise((resolve) => setTimeout(resolv
     ? report.pass.push('I2 GM 菜单检查更新超时可见')
     : report.fail.push('I2 菜单超时分支失败：' + JSON.stringify(menuTimeout));
 
-  await page.screenshot({ path: path.join(ROOT, 'test', '_shot_3_settings.png'), fullPage: true });
+  if (!noArtifacts) await page.screenshot({ path: path.join(ROOT, 'test', '_shot_3_settings.png'), fullPage: true });
 
   await page.setViewportSize({ width: 390, height: 844 });
   await sleep(100);
@@ -725,7 +728,7 @@ window.__OB_EXTENSION_READY__ = () => new Promise((resolve) => setTimeout(resolv
   (mobile.box && mobile.left >= 0 && mobile.right <= mobile.viewport + 1 && !mobile.overflow)
     ? report.pass.push('K 移动视口：设置面板完整落在视口内且无横向溢出')
     : report.fail.push('K 移动视口布局错误：' + JSON.stringify(mobile));
-  await page.screenshot({ path: path.join(ROOT, 'test', '_shot_4_mobile_settings.png'), fullPage: false });
+  if (!noArtifacts) await page.screenshot({ path: path.join(ROOT, 'test', '_shot_4_mobile_settings.png'), fullPage: false });
 
   // L. frozen/BFCache/销毁边界：freeze 只暂停，persisted pagehide 不清理；普通
   // pagehide 必须统一停止扫描器、循环、订阅和观察器，且重复事件保持幂等。
@@ -796,7 +799,7 @@ window.__OB_EXTENSION_READY__ = () => new Promise((resolve) => setTimeout(resolv
   if (report.pageErrors.length > 0) failCategories.push('页面异常 ' + report.pageErrors.length + ' 项');
   if (consoleErrors.length > 0) failCategories.push('控制台错误 ' + consoleErrors.length + ' 项');
   // 同步落盘报告（务必在 browser.close 之前，避免其偶发挂起导致进程卡死、结果丢失）
-  try { fs.writeFileSync(path.join(ROOT, 'test', '_lastrun.json'), JSON.stringify(report, null, 2) + '\n', 'utf8'); } catch (e) {}
+  try { if (!noArtifacts) fs.writeFileSync(path.join(ROOT, 'test', '_lastrun.json'), JSON.stringify(report, null, 2) + '\n', 'utf8'); } catch (e) {}
   console.log('==== OmniBlock 自测结果 ====');
   console.log('PASS:', report.pass.length); report.pass.forEach(x => console.log('  ✅', x));
   console.log('FAIL:', report.fail.length); report.fail.forEach(x => console.log('  ❌', x));
