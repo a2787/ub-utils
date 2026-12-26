@@ -24,3 +24,13 @@ OB-AI-036 · 2026-12-26。语境实验维护者在预设、结果或复现路径
 1. 有背景时至少找对 36/72，24 条泛指至多硬选 2 条，72 条抽换至多硬选 7 条，72 条原场景至多误选 4 条。每项按三次轮换均值。
 2. 主指标超过单字双阈值与语义只设下限，两个区间下界均大于 0。三个位置的找对数一致，逐条保持换序等价。
 3. 固定回放与本机页面用同一判据。公开页面只带合成回放，本机自拟在浏览器计算。不通过的项单列，未见题不用于当轮调参。
+
+## 输入与复现
+
+判据与程序见 `2ea70d6`。三个编题任务各写八组，混排后由独立机器辅助审读并修订，人工合成，不是读者投票或模型选题。[固定文字](timeline.zh.jsonl)及[摘要](timeline_seal.cjs)。本机组件与 `OB_BGE_DIR` 见[实验说明](README.md#本机复现)。录制不需要官网、视频或其他 GPU 资源。
+
+```sh
+node scripts/context-lab/timeline_dev.cjs
+python -B -X utf8 scripts/context-lab/timeline_record.py new-timeline.jsonl
+node scripts/context-lab/timeline_score.cjs new-timeline.jsonl
+```

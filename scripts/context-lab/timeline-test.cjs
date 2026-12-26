@@ -22,6 +22,18 @@ function mock(n=24){
     .map(r=>JSON.stringify(r)).join('\n')+'\n';
   return {list,raw};
 }
+test('锁定 24 组人工合成场景，360 对输入不带标注、时间和相邻问题',()=>{
+  const rows=require('./timeline_data.cjs').data();
+  assert.equal(rows.length,24);
+  assert.equal(rows.flatMap(scenarios).length,168);
+  const input=manifest(rows);
+  assert.equal(input.length,360);
+  for(const [i,r] of input.entries()){
+    assert.deepEqual(Object.keys(r).sort(),['id','part','text']);
+    assert(i===0||input[i-1].id<r.id);
+    assert.equal(r.id,require('node:crypto').createHash('sha256').update(JSON.stringify([r.text,r.part])).digest('hex'));
+  }
+});
 test('029 开发集只移除一次，成本和 4 组参数固定',()=>{
   const t=calibration();
   assert.deepEqual(Object.values(t).map(x=>[x.ok,x.wrong,x.points]),
