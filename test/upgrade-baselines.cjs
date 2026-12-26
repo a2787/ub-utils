@@ -5,6 +5,11 @@ const { execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
 
 const targetVersion = '0.65.2';
+const evidence = {
+  version: '0.65.2',
+  commit: 'b23a73bfb10776474bbc7f18baa01208a982c887',
+  sha256: '86c060ddf608ad865eafb009a7d0d25deb098b2075471fd89f9e9e9be9ab8def',
+};
 const latest = {
   version: '0.65.1',
   commit: '976e8011b85f7df5325b210a42a0d85b936e105c',
@@ -44,4 +49,4 @@ function readRelease(base) {
   return script;
 }
 
-module.exports = { targetVersion, latest, discussion, previous, legacy, selectBaseline, readRelease };
+module.exports = { targetVersion, latest, evidence, discussion, previous, legacy, selectBaseline, readRelease };

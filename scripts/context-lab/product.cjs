@@ -1,5 +1,5 @@
 'use strict';
-// OB-AI-020。人工合成页面、回复、名单和 GM。分开捕获实际双消息与回放本机回答。
+// OB-AI-020 / 040 / 043。人工合成页面、回复、名单和 GM。分开捕获实际双消息与回放本机回答。
 // 所有浏览器网络均被隔离。不会连接使用者设置的服务，不会读用户 profile。
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -83,34 +83,33 @@ async function fixture(page, scenario, reply) {
   if (r.out.candidates) assert(r.out.proof && r.out.checked===false && r.out.hint==='请核对语境');
   return {messages,...r.out};
 }
-async function pageFor(browser,scenario,answer) {
+async function pageFor(browser,scenario,answer,script,probe=fixture) {
   const page=await browser.newPage({serviceWorkers:'block'});
   const errors=[];
   try {
     page.on('pageerror',e=>errors.push(e.name));
     await page.route('**/*',r=>r.request().url()===route ?
       r.fulfill({contentType:'text/html;charset=utf-8',body:FIXTURE}) : r.abort());
-    await page.addInitScript({content:SHIM+'\n('+install.toString()+')();\nwindow.__OB_TEST_HOOKS__="omniblock-test-only";\n'+USERSCRIPT});
+    await page.addInitScript({content:SHIM+'\n('+install.toString()+')();\nwindow.__OB_TEST_HOOKS__="omniblock-test-only";\n'+script});
     await page.goto(route,{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.OB?.ai && document.querySelector('bili-comments')?.shadowRoot,null,{timeout:7000});
-    const r=await fixture(page,scenario,answer);
+    const r=await probe(page,scenario,answer);
     assert.deepEqual(errors,[]);
     return r;
   } finally {await page.close();}
 }
-async function collect(answers,shared) {
+async function collect(answers,shared,script=USERSCRIPT) {
   const browser=shared || await launchChromium({headless:true,args:['--disable-background-networking','--disable-gpu']});
   try {
     const rows=[];
-    for (const [i,s] of scenarios.entries()) rows.push(await pageFor(browser,s,answers ? answers[i].reply : empty));
+    for (const [i,s] of scenarios.entries()) rows.push(await pageFor(browser,s,answers ? answers[i].reply : empty,script));
     return rows;
   } finally { if(!shared) await browser.close(); }
 }
 const requestHash = messages=>hash(JSON.stringify(messages));
 
-async function record(file) {
+async function capture(file,captures) {
   if (!file || fs.existsSync(file)) throw Error('请指定未被占用的新文件');
-  const captures=await collect();
   const artifact=await withModel(async ({sha,generate})=>{
     const answers=[];
     for (const {messages} of captures) {
@@ -125,17 +124,21 @@ async function record(file) {
     return {modelHash:sha,answers};
   },{productFixture:true});
   fs.writeFileSync(file,JSON.stringify(artifact,null,2)+'\n',{flag:'wx'});
-  return replay(artifact);
+  return artifact;
 }
 
-async function replay(artifact,shared) {
+async function record(file) {
+  return replay(await capture(file,await collect()));
+}
+
+async function replay(artifact,shared,script=USERSCRIPT) {
   assert.match(artifact.modelHash,/^[0-9a-f]{64}$/);
   assert.equal(artifact.answers.length,scenarios.length);
   for (const row of artifact.answers) {
     assert.equal(typeof row.reply,'string');
     assert(row.reply.length<=10000 && Number.isSafeInteger(row.ms) && row.ms>=0 && Number.isSafeInteger(row.tokens) && row.tokens>0);
   }
-  const rows=await collect(artifact.answers,shared);
+  const rows=await collect(artifact.answers,shared,script);
   return rows.map(({messages,...result},i)=>{
     const {requestHash:stamp,ms,tokens}=artifact.answers[i];
     assert.equal(requestHash(messages),stamp,'实际提示已变化，需新录制');
@@ -145,6 +148,10 @@ async function replay(artifact,shared) {
 
 // 固定的真机回答必须可复查。这里断言的是脚本如何处理记录，不能把模型出的错变成期望答案。
 // 顺序为两条开发对照与六条普通题。R=未勾选建议，D=延期，K=未送审。
+function historical() {
+  return require('./product_variants.cjs').script('original');
+}
+
 async function verifyProducts(browser) {
   const path = require('node:path');
   const cases = [
@@ -169,8 +176,9 @@ async function verifyProducts(browser) {
     const fp=rows.filter(r=>r.candidates && r.expected==='keep').length;
     console.log('PASS 复核双消息与合成回放',name,'找回',hits+'/4','误送',fp+'/4','未预选，名单写入为零');
   }
+  await require('./product_dm.cjs').verify(browser);
 }
-module.exports = {record,replay,collect,verifyProducts};
+module.exports = {record,replay,collect,verifyProducts,pageFor,capture,scenarios,historical};
 if (require.main===module) (async()=>{
   const [, ,command,file] = process.argv;
   if (!file || process.argv.length!==4 || !['record','replay'].includes(command))

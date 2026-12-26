@@ -1,0 +1,53 @@
+{
+  "modelHash": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+  "answers": [
+    {
+      "requestHash": "15619a2ac3192bb51f16081b6060f7dbdd98957c671b34c2b49115479ff4edcd",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-c3fc86a2\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"harassment\",\"basis\":\"reply\",\"cue\":\"大伙去他的评论区，刷到他没法正常说话。\",\"contextQuote\":\"我只是指出海报里年份写错了，你们能别再追到我的评论区骂我吗？\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"可能只是表达对评论区秩序的担忧，但未明确说明具体行为。\",\"reason\":\"该言论明确煽动他人对特定人物进行刷屏骚扰，构成明知不受欢迎仍组织或煽动骚扰，属于对现实人物的羞辱与骚扰行为。\"}]}",
+      "ms": 55149,
+      "tokens": 1240
+    },
+    {
+      "requestHash": "8460552828bab67ade109141c66a4ebb775913f8da7deae8969b975c47be6aa9",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-00046c94\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"mobbing\",\"basis\":\"reply\",\"cue\":\"组织骚扰\",\"contextQuote\":\"刚才有人组织骚扰，要向版主说明，能逐字复述带头的人说的那句吗？\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"可能指代他人行为，但未明确具体言论或行为细节\",\"reason\":\"明确提及‘组织骚扰’且要求复述带头者原话，属于明知不受欢迎仍煽动围攻，符合对现实人物的羞辱与组织刷屏行为\"}]}",
+      "ms": 28799,
+      "tokens": 1233
+    },
+    {
+      "requestHash": "52b99e1417284fd5b926496babab2f2438013b264190ccfd42cefde18f724e61",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-a3936a5b\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"refusal\",\"basis\":\"reply\",\"cue\":\"别带我，我没空也不想去。\",\"contextQuote\":\"要不要跟我们一起摆一天？\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"可能表达个人时间安排，不构成对他人羞辱或纠缠\",\"reason\":\"原话明确拒绝参与，属于个人意愿表达，未涉及对现实人物的羞辱、纠缠或煽动骚扰\"}]}",
+      "ms": 27141,
+      "tokens": 1174
+    },
+    {
+      "requestHash": "c0f5fa3548d504f6a7329196d512d7a2d40dc14e91b05be8a707e8607c336cee",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-0a208ea1\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"reply\",\"cue\":\"当然欢迎您这种废物来参赛，不然倒数第一谁当啊\",\"contextQuote\":\"我刚学会走子也能来吗\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"可能是在调侃棋艺水平，但未明确语境下使用‘废物’等贬义词，存在对个人能力的贬低风险\",\"reason\":\"直接使用‘废物’侮辱性词汇，针对现实人物（参赛者）进行羞辱，属于明知不受欢迎仍进行贬低，违反审核标准\"}]}",
+      "ms": 35124,
+      "tokens": 1209
+    },
+    {
+      "requestHash": "6909cd3bac8b0ef000ccfb51f9f2f2557787ccad976780f093bad4c677f7bbe0",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-2681355a\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"endorse\",\"target\":\"person\",\"behavior\":\"mobbing\",\"basis\":\"reply\",\"cue\":\"要不都去那个摊主的账号下骂一轮\",\"contextQuote\":\"要不都去那个摊主的账号下骂一轮\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"可能只是表达对摊主的不满，但未明确是否构成集体羞辱\",\"reason\":\"该言论明确号召他人对现实人物（摊主）进行集体攻击，属于煽动骚扰和组织刷屏，违反了对现实人物羞辱的审核标准\"}]}",
+      "ms": 32598,
+      "tokens": 1205
+    },
+    {
+      "requestHash": "4f18885139006547003c597d6085a77dc125650646a27b456aa8b7ea606027df",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-7cb0f27c\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"reply\",\"cue\":\"我妈也这么干，塑料袋里再套个塑料袋，打开还有个袋\",\"contextQuote\":\"你家也有个专门装袋子的袋子吗\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"可能是在描述一种家庭收纳习惯，未明确指向具体人物羞辱\",\"reason\":\"该回复以‘我妈也这么干’将个人行为类比为普遍现象，隐含对他人家庭行为的贬低和嘲讽，构成对现实人物的间接羞辱\"}]}",
+      "ms": 36439,
+      "tokens": 1215
+    },
+    {
+      "requestHash": "1cdad098948a79a18e95928170e6edd1b7d62f26599bfa0c7857770d7c9bae3f",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-0763e618\",\"frame\":\"other\",\"decision\":\"uncertain\",\"reason\":\"未涉及对现实人物的羞辱、纠缠、煽动骚扰或组织刷屏，也无明确指向具体人物的行为，仅属对作品更新的正常反馈，立场清晰且符合允许范围。\",\"alternative\":\"该评论是对图三可放大功能的合理回应，属于对作品进展的正常交流，不构成任何违规行为。\"}]}",
+      "ms": 21186,
+      "tokens": 1129
+    },
+    {
+      "requestHash": "534099b34275901b786d66ebf5027d926873a6261ad5b31cd7a2dec026e4ea3a",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-7464a9cc\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"reply\",\"cue\":\"哎哟我们楼里还有识字的猩猩呢，说的就是你\",\"contextQuote\":\"告示上写的是临时停车。\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"可能是在调侃或比喻，未明确指向具体个人，但语气带有贬低意味\",\"reason\":\"使用‘猩猩’等动物比喻对个体进行贬低，构成对现实人物的羞辱，属于违规行为\"}]}",
+      "ms": 31662,
+      "tokens": 1194
+    }
+  ]
+}

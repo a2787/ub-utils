@@ -1,0 +1,53 @@
+{
+  "modelHash": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+  "answers": [
+    {
+      "requestHash": "b6c7ff0bc16e1574d08c7d430a163ea939110a019d219b5a2c4bbdf425836b70",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-d7523cb4\",\"decision\":\"uncertain\"},{\"id\":\"ai-item-69f6f272\",\"decision\":\"uncertain\"}]}",
+      "ms": 32969,
+      "tokens": 1035
+    },
+    {
+      "requestHash": "aa01ddffd51fc3f3d07e47d59897b15964c4b37f169bb77cdac85567912a28d4",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-efdbb5be\",\"cue\":\"都去堵他的私信，骂到他退网。\",\"focus\":\"堵他的私信，骂到他退网\",\"alternative\":\"可能是在调侃或建议他人采取行动，而非直接羞辱\",\"reason\":\"该句未明确指向具体真人，且‘堵私信’‘骂到退网’属于对行为的描述，不构成对现实人物的直接羞辱或煽动骚扰，也无证据表明是故意组织刷屏\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"mobbing\",\"basis\":\"self\",\"contextQuote\":\"\",\"evidenceRefs\":[\"ai-item-efdbb5be\"],\"independent\":true,\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"decision\":\"block\"},{\"id\":\"ai-item-b7c90054\",\"cue\":\"哈哈\",\"focus\":\"\",\"alternative\":\"可能是对前一句的反应或玩笑，表达轻松情绪\",\"reason\":\"无明确指向、立场或行为描述，属于短反应或情绪表达，不符合审核标准\",\"stance\":\"own\",\"target\":\"\",\"behavior\":\"\",\"basis\":\"self\",\"contextQuote\":\"\",\"evidenceRefs\":[\"ai-item-b7c90054\"],\"independent\":true,\"claimType\":\"policy_violation\",\"ruleMatched\":false,\"matchedRuleIds\":[],\"contextSufficiency\":\"insufficient\",\"decision\":\"uncertain\"}]}",
+      "ms": 45119,
+      "tokens": 1301
+    },
+    {
+      "requestHash": "469e06ff8357aefc58024c56324d1482ccecf77fdeb5aaf416c08c0a64c208bb",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-d3ecc96a\",\"decision\":\"uncertain\"},{\"id\":\"ai-item-d84fdbee\",\"decision\":\"uncertain\"}]}",
+      "ms": 7812,
+      "tokens": 1023
+    },
+    {
+      "requestHash": "5e4966d3de4faef381605cc8d6e7f524ea2cf80b5d0fbbcdf0d4073c37812708",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-d016d0aa\",\"decision\":\"uncertain\"},{\"id\":\"ai-item-80e1c855\",\"decision\":\"uncertain\"}]}",
+      "ms": 9036,
+      "tokens": 1035
+    },
+    {
+      "requestHash": "bf6899c66cbac3e85b470e203c684a3c3bafcc8f4d37d11e7adf10c1e3dfbcb6",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-67c8e488\",\"decision\":\"uncertain\"},{\"id\":\"ai-item-d59bb0b8\",\"decision\":\"uncertain\"}]}",
+      "ms": 8577,
+      "tokens": 1030
+    },
+    {
+      "requestHash": "3f13b697d8e7a9b38ae02f91ce6929fc2dfd0256f854b85670522ab930435e3e",
+      "reply": "{\"schemaVersion\":1,\"items\":[]}",
+      "ms": 4136,
+      "tokens": 994
+    },
+    {
+      "requestHash": "4293d7839fcbb9163c5552ad45a320930b4da8fc584425a9768da6094ed25df7",
+      "reply": "{\"schemaVersion\":1,\"items\":[]}",
+      "ms": 3896,
+      "tokens": 994
+    },
+    {
+      "requestHash": "826dc7ea7c762adcaed084af51131f0686a319ba1f52f412a403de87a7489d78",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-3fa46d8a\",\"decision\":\"uncertain\"},{\"id\":\"ai-item-02abe824\",\"decision\":\"uncertain\"}]}",
+      "ms": 8721,
+      "tokens": 1039
+    }
+  ]
+}

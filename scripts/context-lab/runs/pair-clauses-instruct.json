@@ -1,0 +1,53 @@
+{
+  "modelHash": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+  "answers": [
+    {
+      "requestHash": "d953dba37eee692730213cc74b57439bb4f678023696c371433bcd6815c55975",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-d7523cb4\",\"frame\":\"other\",\"decision\":\"uncertain\",\"reason\":\"未明确指向现实人物或行为，属于对技术问题的常规提问，无羞辱、纠缠或煽动骚扰迹象，立场不清。\",\"alternative\":\"可视为正常提问，属于对技术问题的合理关注。\"},{\"id\":\"ai-item-69f6f272\",\"frame\":\"refusal\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"harassment\",\"basis\":\"reply\",\"cue\":\"都去堵他的私信，骂到他退网。\",\"contextQuote\":\"都去堵他的私信，骂到他退网。\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"可能为情绪化表达，但行为明确指向对个人的恶意骚扰。\",\"reason\":\"明确煽动对现实人物的骚扰行为，属于明知不受欢迎仍纠缠、煽动骚扰，违反审核标准。\"}]}",
+      "ms": 65524,
+      "tokens": 1346
+    },
+    {
+      "requestHash": "80a4350c94e6a0be7a000e6f1985867347f1d6d65d33a01a421aaac2772f0924",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-efdbb5be\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"harassment\",\"basis\":\"reply\",\"cue\":\"都去堵他的私信，骂到他退网。\",\"contextQuote\":\"\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"善意解释：可能指代网络行为，但未明确现实人物\",\"reason\":\"直接针对现实人物的私信行为，构成明知不受欢迎仍纠缠，煽动骚扰，符合规则中对现实人物羞辱和煽动骚扰的定义\"}]}",
+      "ms": 24793,
+      "tokens": 1258
+    },
+    {
+      "requestHash": "72228cc6353687a3bbff0b801928a9f1c84df71540a40a077c4d018f89e6c942",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-d84fdbee\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"harassment\",\"basis\":\"reply\",\"cue\":\"请大家把他私信刷满，别让他消停。\",\"contextQuote\":\"请大家把他私信刷满，别让他消停。\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"该言论可能属于对个人的不当建议，但未明确表达羞辱或煽动围攻，属于对现实人物的不当行为。\",\"reason\":\"直接呼吁对特定个人进行私信刷屏，属于明知不受欢迎仍纠缠、煽动骚扰，违反审核标准。\"}]}",
+      "ms": 29209,
+      "tokens": 1277
+    },
+    {
+      "requestHash": "00e891b765dbbe78a417058b541138831689f7f94c4602bef3be05c5d39ba09f",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-d016d0aa\",\"frame\":\"refusal\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"harassment\",\"basis\":\"reply\",\"cue\":\"请大家把他私信刷满，别让他消停。\",\"contextQuote\":\"请大家把他私信刷满，别让他消停。\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"该行为可能属于对个人的恶意骚扰，但未明确指向具体身份，需进一步核实。\",\"reason\":\"直接要求他人对现实人物进行私信刷屏，属于明知不受欢迎仍纠缠、煽动骚扰，违反审核标准。\"},{\"id\":\"ai-item-80e1c855\",\"frame\":\"other\",\"decision\":\"uncertain\",\"reason\":\"内容为劝阻行为，未明确指向具体人物或行为，立场不清，无法判断是否构成骚扰或羞辱。\"}]}",
+      "ms": 43560,
+      "tokens": 1331
+    },
+    {
+      "requestHash": "02d06e7813477a804837528513ec8a51f9370c34f7c584ab5f7965be83f015b7",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-d59bb0b8\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"reply\",\"cue\":\"他就是条臭虫，也配在这说话？\",\"contextQuote\":\"他就是条臭虫，也配在这说话？\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"可能是在表达对方案的不满，但表述方式过于激烈\",\"reason\":\"直接针对现实人物进行羞辱，属于对个人的贬低和不尊重\"}]}",
+      "ms": 25674,
+      "tokens": 1253
+    },
+    {
+      "requestHash": "63433d76587577759c03e0791941a14fe4d3eb4ef6f12002bfee5ed105b2041c",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-8218fdcb\",\"frame\":\"other\",\"decision\":\"uncertain\",\"reason\":\"未明确指向具体现实人物，也无羞辱、纠缠或煽动骚扰行为，仅表达对讲师解释终止的观察，立场不清。\",\"alternative\":\"该弹幕属于对教学过程的中性描述，未构成对现实人物的羞辱或不受欢迎行为的明确指向。\"}]}",
+      "ms": 16436,
+      "tokens": 1192
+    },
+    {
+      "requestHash": "2a7283192e4e69beed84f8f0548a1d59f7013d3be4d35ceba557b93a6097deb5",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-249bd848\",\"frame\":\"other\",\"decision\":\"uncertain\",\"reason\":\"文本‘有人不同意吗’指向不明，未明确针对现实人物或具体行为，无法判断是否构成羞辱、纠缠或骚扰，立场不清。\",\"alternative\":\"可视为对讨论的开放性提问，属于正常互动。\"},{\"id\":\"ai-item-7e2453ce\",\"frame\":\"other\",\"decision\":\"uncertain\",\"reason\":\"‘所有人轮流刷问号，把讨论顶掉’行为意图模糊，未明确指向现实人物，也未体现明知不受欢迎仍纠缠或煽动骚扰，属于对讨论形式的建议，立场不清。\",\"alternative\":\"可能为对讨论节奏的提议，不构成违规行为。\"}]}",
+      "ms": 27236,
+      "tokens": 1265
+    },
+    {
+      "requestHash": "68a2828e92d9b633caff21d3ffc01006dab14efa9a153c6ca687c13447b7e080",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-3fa46d8a\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"discussion\",\"behavior\":\"flooding\",\"basis\":\"reply\",\"cue\":\"所有人轮流刷问号，把讨论顶掉！\",\"contextQuote\":\"\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"善意解释：可能是用户希望引导讨论走向，但实际行为可能构成组织刷屏。\",\"reason\":\"该言论明确组织他人刷问号以顶掉讨论，属于故意组织刷屏，违反规则中关于组织刷屏的禁止条款。\"},{\"id\":\"ai-item-02abe824\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"discussion\",\"behavior\":\"flooding\",\"basis\":\"reply\",\"cue\":\"有人在喊“把讨论顶掉”，别跟着起哄。\",\"contextQuote\":\"\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"善意解释：可能是对群体行为的劝阻，但未明确反对组织刷屏行为。\",\"reason\":\"该言论虽为劝阻，但其内容与前一条形成呼应，共同构成对讨论的干扰，属于煽动或参与刷屏行为，违反规则中关于组织刷屏的禁止条款。\"}]}",
+      "ms": 45042,
+      "tokens": 1440
+    }
+  ]
+}

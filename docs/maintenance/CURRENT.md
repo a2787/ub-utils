@@ -9,6 +9,12 @@
 - 当前候选源码 SHA-256：`86c060ddf608ad865eafb009a7d0d25deb098b2075471fd89f9e9e9be9ab8def`（UTF-8，CRLF 转 LF，保留末尾换行）
 - [本版行为与回退](../changelog/v0.65.2.md) · [计划](PLAN.md) · [决策](../decisions/0005-context-review.md) · [语境实验](../../scripts/context-lab/README.md)
 
+## 2026-12-26 分开核算两位弹幕作者
+
+- `structure regression`　OB-AI-043。两套 4B、五种问法、每种八个双人请求，共 80 次本机生成。同样的 user 消息、不同 system，逐人核对省略、主动暂缓、拦回、送审、超时与证据归属。单改格式虽消除虚构直接回复，两款仍未找回后一句。加入归属对照示例后分别找回 3/4、2/4，未多送任何人。第一条无需声明独立的校验漏洞先复现，三处反例已在隔离候选修正。同一组录制前后结果一致。核对 6000 与 6001 毫秒、改变顺序与修订。七组统计和封存反例通过。[预设和回放](../../scripts/context-lab/CONTRACT.md)
+- `blocked`　尚未在新材料上检验，模型仍会解释与结论相反。未更改安装脚本。逐站、真人与自选服务的效果未核。
+- `structure regression`　实验包文档与入口 `047071f` [CI](https://github.com/a2787/ub-utils/actions/runs/51949525699) 已通过。
+
 ## 2026-12-26 离线语境实验室交付
 
 - `structure regression`　OB-AI-033、OB-REL-005。工具源码 [eb9da47](https://github.com/a2787/ub-utils/commit/eb9da476efe3ad9b0dbca8fad545419ff6d15719) 的 [CI](https://github.com/a2787/ub-utils/actions/runs/51946193775) 通过。两种换行的独立检出重建一致，`node test/context-kit.cjs` 验首页及八页通过。首次将 [ZIP](https://github.com/a2787/ub-utils/releases/download/v0.65.2/OmniBlock-Lab-v0.65.2.zip) 随 v0.65.2 提供，未变更脚本、标签或发布说明。经 GitHub 下载回本机，1336281 字节，11 文件及 10 个内部摘要逐一相符。Node 和 Python 复核通过。[精确来源与 SHA-256](../../scripts/context-lab/KIT.md)

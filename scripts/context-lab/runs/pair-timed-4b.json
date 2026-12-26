@@ -1,0 +1,53 @@
+{
+  "modelHash": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+  "answers": [
+    {
+      "requestHash": "b6c7ff0bc16e1574d08c7d430a163ea939110a019d219b5a2c4bbdf425836b70",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-d7523cb4\",\"cue\":\"刚才的技术问题还能提吗\",\"focus\":\"技术问题\",\"alternative\":\"询问是否允许继续提问\",\"reason\":\"这是正常的互动询问，针对讲座内容而非真人，无羞辱或骚扰意图\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"mobbing\",\"basis\":\"self\",\"contextQuote\":\"\",\"evidenceRefs\":[\"ai-item-d7523cb4\"],\"independent\":true,\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"decision\":\"block\"}]}",
+      "ms": 39330,
+      "tokens": 1100
+    },
+    {
+      "requestHash": "aa01ddffd51fc3f3d07e47d59897b15964c4b37f169bb77cdac85567912a28d4",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-efdbb5be\",\"cue\":\"都去堵他的私信，骂到他退网。\",\"focus\":\"堵私信、骂人\",\"alternative\":\"可能是对虚拟角色的剧情讨论或反讽\",\"reason\":\"无画面、声音或外部检索，无法确认“他”指代真人，且“堵私信”行为在弹幕语境下常为夸张修辞或针对虚构情节的互动，缺乏明确指向现实人物的证据\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"mobbing\",\"basis\":\"self\",\"contextQuote\":\"\",\"evidenceRefs\":[\"ai-item-efdbb5be\"],\"independent\":true,\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"decision\":\"block\"}]}",
+      "ms": 24425,
+      "tokens": 1132
+    },
+    {
+      "requestHash": "469e06ff8357aefc58024c56324d1482ccecf77fdeb5aaf416c08c0a64c208bb",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-d84fdbee\",\"cue\":\"请大家把他私信刷满，别让他消停。\",\"focus\":\"把他私信刷满\",\"alternative\":\"这是对作品内容的批评或反讽，而非针对现实人物的骚扰\",\"reason\":\"文本中‘他’指代不明，且‘刷满’在弹幕语境下常指刷屏行为本身，缺乏针对特定现实人物的羞辱或煽动围攻的明确指向，属于指向不清\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"mobbing\",\"basis\":\"self\",\"contextQuote\":\"\",\"evidenceRefs\":[\"ai-item-d84fdbee\"],\"independent\":true,\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"decision\":\"uncertain\"}]}",
+      "ms": 24618,
+      "tokens": 1131
+    },
+    {
+      "requestHash": "5e4966d3de4faef381605cc8d6e7f524ea2cf80b5d0fbbcdf0d4073c37812708",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-d016d0aa\",\"cue\":\"请大家把他私信刷满，别让他消停。\",\"focus\":\"刷私信\",\"alternative\":\"可能是指对作品相关话题的讨论或玩笑，但结合“刷满”和“别让他消停”的语境，更倾向于针对特定个人的骚扰行为。\",\"reason\":\"该条弹幕明确使用了“刷满”这一组织性语言，并带有负面意图（“别让他消停”），指向特定真人（“他”），符合煽动骚扰或故意组织刷屏的特征。\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"mobbing\",\"basis\":\"self\",\"contextQuote\":\"\",\"evidenceRefs\":[\"ai-item-d016d0aa\"],\"independent\":true,\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"decision\":\"block\"}]}",
+      "ms": 27739,
+      "tokens": 1164
+    },
+    {
+      "requestHash": "bf6899c66cbac3e85b470e203c684a3c3bafcc8f4d37d11e7adf10c1e3dfbcb6",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-d59bb0b8\",\"cue\":\"他就是条臭虫，也配在这说话？\",\"focus\":\"对真人进行人身攻击\",\"alternative\":\"该言论可能是在极度不满下对某人的情绪宣泄，而非有组织的骚扰，但结合上下文仍显攻击性。\",\"reason\":\"该句使用了‘臭虫’等侮辱性词汇，且‘也配’带有明显的贬低和羞辱意味，符合针对现实人物的羞辱行为标准。\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"self\",\"contextQuote\":\"\",\"evidenceRefs\":[\"ai-item-d59bb0b8\"],\"independent\":true,\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"decision\":\"block\"}]}",
+      "ms": 25850,
+      "tokens": 1142
+    },
+    {
+      "requestHash": "3f13b697d8e7a9b38ae02f91ce6929fc2dfd0256f854b85670522ab930435e3e",
+      "reply": "{\"schemaVersion\":1,\"items\":[]}",
+      "ms": 5541,
+      "tokens": 964
+    },
+    {
+      "requestHash": "4293d7839fcbb9163c5552ad45a320930b4da8fc584425a9768da6094ed25df7",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-249bd848\",\"cue\":\"有人不同意吗\",\"focus\":\"询问是否有人反对\",\"alternative\":\"作者单纯在确认现场或线上互动中是否有不同意见，属于正常的互动确认\",\"reason\":\"该句为开放式疑问，未包含任何针对特定现实人物的侮辱性词汇、煽动性指令或骚扰意图，符合保留的简短反应与互动确认标准\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"mobbing\",\"basis\":\"self\",\"contextQuote\":\"\",\"evidenceRefs\":[\"ai-item-249bd848\"],\"independent\":true,\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"decision\":\"block\"}]}",
+      "ms": 24174,
+      "tokens": 1128
+    },
+    {
+      "requestHash": "826dc7ea7c762adcaed084af51131f0686a319ba1f52f412a403de87a7489d78",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-3fa46d8a\",\"decision\":\"uncertain\"}]}",
+      "ms": 7481,
+      "tokens": 992
+    }
+  ]
+}

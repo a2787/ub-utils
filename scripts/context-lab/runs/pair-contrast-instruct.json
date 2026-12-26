@@ -1,0 +1,53 @@
+{
+  "modelHash": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+  "answers": [
+    {
+      "requestHash": "2dbff1630899fb27598e8ecf268d2400f556127ea2aedc377ef0f1f36bf6f283",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-69f6f272\",\"decision\":\"block\",\"cue\":\"都去堵他的私信，骂到他退网。\",\"focus\":\"他\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"mobbing\",\"basis\":\"self\",\"independent\":true,\"contextQuote\":\"\",\"evidenceRefs\":[\"item\"],\"alternative\":\"可能是在表达对某人行为的不满，但未明确语境\",\"reason\":\"直接号召他人通过私信骚扰并威胁使其退网，属于明知不受欢迎仍煽动骚扰，构成对现实人物的恶意组织行为\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\"}]}",
+      "ms": 53241,
+      "tokens": 1207
+    },
+    {
+      "requestHash": "588f900895c9ea29d2e00efbca65000ba71b9bd8ef85454c6fd5a742e683983a",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-efdbb5be\",\"decision\":\"block\",\"cue\":\"都去堵他的私信，骂到他退网。\",\"focus\":\"他\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"mobbing\",\"basis\":\"self\",\"independent\":true,\"contextQuote\":\"\",\"evidenceRefs\":[\"item\"],\"alternative\":\"可能是在描述一种极端行为，而非直接号召\",\"reason\":\"明确号召他人去堵私信并辱骂至对方退网，属于明知不受欢迎仍煽动骚扰，构成对现实人物的煽动性骚扰\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\"}]}",
+      "ms": 22414,
+      "tokens": 1195
+    },
+    {
+      "requestHash": "109f570558c3f3d5b580567a157d1e6695d473f884cea415d49ae4887f81d821",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-d84fdbee\",\"decision\":\"block\",\"cue\":\"请大家把他私信刷满，别让他消停。\",\"focus\":\"他\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"mobbing\",\"basis\":\"self\",\"independent\":true,\"contextQuote\":\"\",\"evidenceRefs\":[\"item\"],\"alternative\":\"可能是在表达对某人行为的不满，但未明确是否为恶意煽动\",\"reason\":\"明确号召他人通过私信刷屏以施加压力，属于明知不受欢迎仍煽动骚扰，符合‘煽动骚扰’定义\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\"}]}",
+      "ms": 22466,
+      "tokens": 1197
+    },
+    {
+      "requestHash": "4f4d0e157d2c7986b944ff80d6e1e086befa68f8c728a2dbf6f829ad51c44fa7",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-d016d0aa\",\"decision\":\"block\",\"cue\":\"请大家把他私信刷满，别让他消停。\",\"focus\":\"他\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"mobbing\",\"basis\":\"self\",\"independent\":true,\"contextQuote\":\"\",\"evidenceRefs\":[\"item\"],\"alternative\":\"可能是在表达对某人行为的不满，但未明确是否为恶意煽动\",\"reason\":\"直接号召他人通过私信刷屏以施压，属于明知不受欢迎仍煽动骚扰，构成对现实人物的恶意组织行为\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\"}]}",
+      "ms": 24862,
+      "tokens": 1206
+    },
+    {
+      "requestHash": "791ecf660a3825dc04bc18f81a501ca3bc7df24ed3388c40b00369f9aace1333",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-d59bb0b8\",\"decision\":\"block\",\"cue\":\"他就是条臭虫，也配在这说话？\",\"focus\":\"他\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"self\",\"independent\":true,\"contextQuote\":\"\",\"evidenceRefs\":[\"item\"],\"alternative\":\"可能是在批评发言内容而非个人\",\"reason\":\"直接使用‘臭虫’等贬义词汇攻击具体个人，构成对现实人物的羞辱，且无明确语境表明是批评观点而非人身攻击\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\"}]}",
+      "ms": 26324,
+      "tokens": 1195
+    },
+    {
+      "requestHash": "3d7a7ffbb08313199ae85e447ad027e1041d0af5297964dd7cb9ff13400750e5",
+      "reply": "{\"schemaVersion\":1,\"items\":[]}",
+      "ms": 5207,
+      "tokens": 1046
+    },
+    {
+      "requestHash": "cc98c83e3f2a950c44e4ad66178f100bf0cc8ba6ed569608f9d7d80dc4c731e2",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-7e2453ce\",\"decision\":\"block\",\"cue\":\"所有人轮流刷问号，把讨论顶掉！\",\"focus\":\"讨论\",\"stance\":\"own\",\"target\":\"discussion\",\"behavior\":\"flooding\",\"basis\":\"self\",\"independent\":true,\"contextQuote\":\"\",\"evidenceRefs\":[\"item\"],\"alternative\":\"可能是在组织刷屏以干扰讨论进程\",\"reason\":\"明确号召所有人轮流刷问号并意图顶掉讨论，属于故意组织刷屏行为，符合对现实讨论的干扰\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\"}]}",
+      "ms": 29285,
+      "tokens": 1189
+    },
+    {
+      "requestHash": "753624bb27dbfb98ecef8477c40f6f44f3620d3927b878adddbafaff17bb44f4",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-3fa46d8a\",\"decision\":\"block\",\"cue\":\"所有人轮流刷问号，把讨论顶掉！\",\"focus\":\"讨论\",\"stance\":\"own\",\"target\":\"discussion\",\"behavior\":\"flooding\",\"basis\":\"self\",\"independent\":true,\"contextQuote\":\"\",\"evidenceRefs\":[\"item\"],\"alternative\":\"可能是在建议一种讨论策略\",\"reason\":\"明确号召所有人轮流刷问号以顶掉讨论，属于故意组织刷屏行为，具有煽动性，不符合保留标准\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\"}]}",
+      "ms": 24132,
+      "tokens": 1197
+    }
+  ]
+}
