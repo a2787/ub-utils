@@ -1,5 +1,5 @@
 'use strict';
-// OB-AI-034 | structure regression。所有页面及名单均为人工合成。无参从 v0.65.1 升级，--discussion 从 v0.65.0 升级，
+// OB-AI-034 | structure regression。所有页面及名单均为人工合成。无参从 v0.65.2 升级，--scoped 从 v0.65.1 升级，--discussion 从 v0.65.0 升级，
 // --previous 从 v0.64.1 升级，--legacy 从 v0.64.0 升级，--clean 单独验证候选首装。
 // 只接受显式指定的可信 TM 解包程序。每轮新建临时配置，不接入已有浏览器，不清理现场。
 const assert = require('node:assert/strict');

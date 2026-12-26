@@ -32,7 +32,7 @@ proposed → approved → in_progress → verified
 2026-12-26 的本地修复和交付见 [0.64.1 计划](plans/2026-12-26-plan-closure.md)、[语境与盲读](plans/2026-12-26-context-closure.md)、[对象定位与阅读](plans/2026-12-26-reading-closure.md)。
 [当前状态](CURRENT.md)保留 OB-MAINT-007 至 009 的单一源码、等价收束与异步测试结论，
 OB-REL-003/004 与 OB-UI-006 的交付、OB-AI-028 的回放和 OB-AI-034/035 的引文修复。
-[反话和复读](plans/2026-12-26-tone-closure.md)归档 OB-AI-032、039。[时间线与试写](plans/2026-12-26-timeline-closure.md)归档 036 至 038。[实验包](plans/2026-12-26-kit-closure.md)归档 OB-AI-033、OB-REL-005。真人盲读仍单列。
+[反话和复读](plans/2026-12-26-tone-closure.md)归档 OB-AI-032、039。[时间线与试写](plans/2026-12-26-timeline-closure.md)归档 036 至 038。[实验包](plans/2026-12-26-kit-closure.md)归档 OB-AI-033、OB-REL-005。[弹幕两人对照](plans/2026-12-26-pair-closure.md)归档 OB-AI-040、043。真人盲读仍单列。
 
 ## 下一阶段建议（2026-12-26）
 
@@ -105,36 +105,6 @@ OB-REL-003/004 与 OB-UI-006 的交付、OB-AI-028 的回放和 OB-AI-034/035 �
   - [ ] 复算整组、漏掉取笑、错送批评、错配、无依据硬选和计时。可逐条重现失败。即使有收益也不自动隐藏。
 - evidence: `structure regression`　[032](../../scripts/context-lab/PRAGMATICS.md) 换事 4B 正常读法命中 36/72，放错场景仍为 35/72。
 - next: [事件对照](../../scripts/context-lab/EVENTS.md)已将定位、理解与证据不足分别设限。开发录制复算一致。新题与去重清单已封存，按层独立核对，不按分数删题或改阈值。
-- updated: 2026-12-26
-- supersedes: none
-
-### OB-AI-043 — 分开示范弹幕与直接回复
-
-- status: in_progress
-- priority: P1
-- scope: 040 两版对同一合成弹幕都把先前弹幕填成了直接父文。仅在整批都是弹幕且没有直接回复时使用相符的示例和归属问题。对照旧问法、失败候选和同一套证据校验。混合批次保持条目独立。回退至 040 纯校验候选。
-- non-goals: 不扩大请求、采集、权限和用户字段，不检索、不自动处罚。不按例句、关键词或语言风格分类，不修改常规分析或模型配置。
-- dependencies: none
-- acceptance: required
-  - [x] 先复现照抄回复关系的错误。纯评论双消息保持，混合批与无上文、纯弹幕、纯转述、劝阻、号召和短句有单独断言。相同输入和调用预算分开比较诊断题与新题。
-  - [ ] 仅在独立题达到预设时采用专用问法。未过时记录失败并保留保守校验。任何结果只供人核对。
-- evidence: `structure regression`　4B 旧版在八对合成弹幕上没有送审后一条，七对模型返回中出现了不存在的直接回复关系。见[维护状态](CURRENT.md)。
-- next: 按 [CONTRACT](../../scripts/context-lab/CONTRACT.md) 预设已另编 16 对弹幕并锁定两人归属。本机四份录制完成后一并复算，过线也须复核指向与保留理由。
-- updated: 2026-12-26
-- supersedes: none
-
-### OB-AI-040 — 保留表态的上下文，防止张冠李戴
-
-- status: in_progress
-- priority: P1
-- scope: 在 0.65.2 合成审核中对照明确加入和拒绝、要求停止和否认曾要求停止。核对弹幕自身能否支持模型的独立表态。先做最小复现，再决定如何改进证据完整性。保留原话和另一种理解供人核查。回退点为 v0.65.2。
-- non-goals: 不靠屏蔽词表推断意图，不按语气或长度处罚。不得扩大请求次数、外发字段、权限或身份范围，不动站点采集与标签。
-- dependencies: none
-- acceptance: required
-  - [x] 旧版复现，独立列出应暂缓和应供人复核的合成对照，不能一律延后。校验引文、否定、截断、主动表态与纯反应，不预选、不写名单。
-  - [ ] 如调整请求，保留旧双消息录制的核验方式。新旧同题本机核对，报告误送、漏审、暂缓与代价。无有效证据不扩大试用。若涉及交付，版本、升级和回退按原矩阵复验。
-- evidence: `structure regression`　旧版六个反例与隔离候选的 44 组对照见 [CURRENT](CURRENT.md)，尚未更换正式脚本。
-- next: 整体改写反而多报正常回复。隔离比较仅改校验和仅对含弹幕的批次补充指向，保留失败对照。逐一核对旧、新请求与本机回复。
 - updated: 2026-12-26
 - supersedes: none
 

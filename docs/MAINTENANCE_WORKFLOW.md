@@ -153,11 +153,11 @@ git diff --check
   按 `scripts/local-regressions.cjs` 运行 CI 的 34 组，追加撤销、维护和发布三组回归、内容发现夹具及探针分类自检。
   `run` 与 `quickblock` 使用 `--no-artifacts`。不发现线上目标，不启动专用会话，不同步开发扩展。
   无参数模式会额外访问 B站、抖音和微博。未知或冲突模式直接退出。
-- 涉及跨版本数据兼容时，另跑 `node test/userscript-upgrade.cjs`。它读取本地 v0.65.1、v0.65.0、v0.64.1、v0.64.0 公开提交，
+- 涉及跨版本数据兼容时，另跑 `node test/userscript-upgrade.cjs`。它读取本地 v0.65.2、v0.65.1、v0.65.0、v0.64.1、v0.64.0 公开提交，
   用合成数据核对升级、五个 GM 键和重载后撤销，不访问用户配置。浅克隆若缺相应提交，应明确记录此项缺口。
 - 独立安装验收使用 `node test/tampermonkey-offline.cjs`。显式指定已解包的 Tampermonkey 程序目录和已安装的
   Playwright Chromium。用环境变量 `OMNIBLOCK_TM_EXTENSION` 指向 5.5.1 程序文件夹。先加 `--clean` 测首装，
-  升级用无参数 v0.65.1、`--discussion` v0.65.0、`--previous` v0.64.1、`--legacy` v0.64.0。
+  升级用无参数 v0.65.2、`--scoped` v0.65.1、`--discussion` v0.65.0、`--previous` v0.64.1、`--legacy` v0.64.0。
   只在独立临时配置加载，网络隔离、人工合成页面，不能当作生产网站或日常安装证据。
 - 单文件组织试验用 `node test/userscript-assembly.cjs --isolated`，核对独立目录重组的字节、元数据和声明顺序。
 - 仓库中遗留的 `extension/`、`test/dev-extension.cjs` 和 `dedicated-browser-probe` 只是上一轮 MV3 方向的

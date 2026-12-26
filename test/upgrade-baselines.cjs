@@ -4,13 +4,14 @@ const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
 
-const targetVersion = '0.65.2';
+const targetVersion = '0.65.3';
 const evidence = {
   version: '0.65.2',
   commit: 'b23a73bfb10776474bbc7f18baa01208a982c887',
   sha256: '86c060ddf608ad865eafb009a7d0d25deb098b2075471fd89f9e9e9be9ab8def',
 };
-const latest = {
+const latest = evidence;
+const scoped = {
   version: '0.65.1',
   commit: '976e8011b85f7df5325b210a42a0d85b936e105c',
   sha256: 'c5267fd27e81f6f3b51afdcc0a75be25cf7cb260f9eac28ef99c17dbdfb14b1e',
@@ -33,7 +34,7 @@ const legacy = {
 
 function selectBaseline(args) {
   if (!args.length) return latest;
-  const modes = new Map([['--clean', null], ['--discussion', discussion], ['--previous', previous], ['--legacy', legacy]]);
+  const modes = new Map([['--clean', null], ['--scoped', scoped], ['--discussion', discussion], ['--previous', previous], ['--legacy', legacy]]);
   assert(args.length === 1 && modes.has(args[0]), '仅支持无参数或单独指定 ' + [...modes.keys()].join('、') + ' 之一');
   return modes.get(args[0]);
 }
@@ -49,4 +50,4 @@ function readRelease(base) {
   return script;
 }
 
-module.exports = { targetVersion, latest, evidence, discussion, previous, legacy, selectBaseline, readRelease };
+module.exports = { targetVersion, latest, evidence, scoped, discussion, previous, legacy, selectBaseline, readRelease };

@@ -220,7 +220,7 @@ async function suite(browser, {SHIM,FIXTURE,USERSCRIPT}) {
   });
   await check('语境复核只认当前作者可定位的原话，保留其他合理解释', async page => {
     const x = await page.evaluate(async () => {
-      const ok = {frame:'other',target:'person',stance:'own',cue:'真会说话',alternative:'也可能在夸对方的表达',
+      const ok = {frame:'other',target:'person',stance:'own',cue:'你可真会说话',alternative:'也可能在夸对方的表达',
         evidenceRefs:['item','parent'],basis:'reply',contextQuote:'硬核是夸奖',behavior:'ridicule'};
       const rejected = [];
       for (const patch of [
@@ -292,10 +292,10 @@ async function suite(browser, {SHIM,FIXTURE,USERSCRIPT}) {
   await check('持续纠缠必须能单列对方拒绝的原话，且只在直接回复中取证', async page => {
     const x = await page.evaluate(async () => {
       second.shadowRoot.querySelector('span').textContent = '请停止跟帖骂人，我不希望再看到。';
-      const p = {frame:'refusal',target:'person',stance:'own',cue:'真会说话',alternative:'这也可能是真诚称赞',
+      const p = {frame:'refusal',target:'person',stance:'own',cue:'你可真会说话',alternative:'这也可能是真诚称赞',
         evidenceRefs:['item','parent'],basis:'reply',contextQuote:'请停止跟帖骂人',behavior:'harassment'};
       const states=[];
-      for (const refusal of [undefined, '请', ['请停止'], '你可真会说话', '不希望再看到', '请停止跟帖']) {
+      for (const refusal of [undefined, '请', ['请停止'], '你可真会说话', '不希望再看到', '请停止跟帖', '请停止跟帖骂人']) {
         decide = input => markThird(input,{...p,refusal});
         const r = await run(true);
         states.push([r.candidates.length,OB.ai.status().deferred,
@@ -304,7 +304,7 @@ async function suite(browser, {SHIM,FIXTURE,USERSCRIPT}) {
       }
       return [states,requests.at(-1).system.includes('refusal'),people(),scopeCount()];
     });
-    assert.deepEqual(x,[[...Array(5).fill([0,1,false]),[1,0,true]],true,0,0]);
+    assert.deepEqual(x,[[...Array(6).fill([0,1,false]),[1,0,true]],true,0,0]);
   });
   await check('窄屏长面板中保留完整标签栏和可滚动的内容', async page => {
     await page.setViewportSize({width:390,height:844});
@@ -319,8 +319,8 @@ async function suite(browser, {SHIM,FIXTURE,USERSCRIPT}) {
       OB.openContentManager(bili,'ai');
       second.shadowRoot.querySelector('span').textContent='请停止跟帖骂人，我不希望再看到。';
       decide=input=>markThird(input,{target:'person',basis:'reply',evidenceRefs:['item','parent'],
-        frame:'refusal',stance:'own',cue:'真会说话',alternative:'这也可能是真诚称赞',contextQuote:'请停止跟帖骂人',
-        behavior:'harassment',refusal:'请停止跟帖'});
+        frame:'refusal',stance:'own',cue:'你可真会说话',alternative:'这也可能是真诚称赞',contextQuote:'请停止跟帖骂人',
+        behavior:'harassment',refusal:'请停止跟帖骂人'});
     });
     const focused=selector=>page.evaluate(s=>document.activeElement.matches(s),selector);
     const press=key=>page.keyboard.press(key);
@@ -400,6 +400,55 @@ async function suite(browser, {SHIM,FIXTURE,USERSCRIPT}) {
     });
     assert.deepEqual(x,[['在前甲','在前乙'],true,0,true,true]);
   });
+  await check('先后看实际时间。六秒算，六秒零一毫秒、未来、同刻、另一次修订均不算',async page=>{
+    const r=await page.evaluate(async()=>{
+      const make=(text,progress,other)=>{
+        const context=bili.getAIContext('danmaku','danmaku','synthetic-'+text,
+          {time:{progress,segmentIndex:1},part:{cid:'12001',page:1}});
+        if(other)context.work={...context.work,revision:'test-version-alt'};
+        return {kind:'danmaku',text,keys:[],context};
+      };
+      decide=()=>[];
+      const inputs=[make('后面那句',8001),make('相隔六秒',2001),make('比六秒多一点',2000),
+        make('完全同时',8001),make('修订过',8000,true),make('未来一秒',9001)];
+      const report=[];
+      for(const rows of [inputs,[...inputs].reverse()]){
+        bili.collectAIRecords=()=>rows;
+        const {ok}=await run(true);
+        const {items,contextCatalog}=requests.at(-1).input;
+        const refs=items.find(i=>i.text==='后面那句').near||[];
+        const prior=items.find(i=>i.text==='相隔六秒');
+        report.push([ok,refs.map(n=>items[n-1].text),prior.near?.map(n=>items[n-1].text),
+          !JSON.stringify({items,contextCatalog}).includes('"parent"')]);
+      }
+      return report;
+    });
+    assert.deepEqual(r,Array.from({length:2},()=>[true,['相隔六秒'],['比六秒多一点'],true]));
+  });
+  await check('弹幕核对独立性时连第一条也须用本人原文，不允许改引作品',async page=>{
+    const r=await page.evaluate(async()=>{
+      const state=[];
+      const text='请去围攻这位讲师';
+      const one={kind:'danmaku',keys:[],text,
+        context:bili.getAIContext('danmaku','danmaku','synthetic-self',
+         {time:{progress:6000,segmentIndex:1},part:{cid:'12001',page:1}})};
+      bili.collectAIRecords=()=>[one];
+      for(const extra of [{},{independent:false},{independent:true,basis:'work',evidenceRefs:['item','title'],contextQuote:'实验室'},
+        {independent:true,contextQuote:'实验室'},{independent:true}]){
+        decide=q=>[resultFor(q,q.items[0],{cue:text,focus:'讲师',basis:'self',contextQuote:'',stance:'own',
+          behavior:'mobbing',target:'person',evidenceRefs:['item'],alternative:'可能正在讨论剧本',
+          reason:'主动号召围攻讲师',...extra})];
+        const result=await run(true);
+        const card=document.querySelector('#ob-ai-review [data-ai-id]');
+        if(!result.ok||result.candidates.length+OB.ai.status().deferred!==1||card?.checked||requests.at(-1).input.items[0].near)
+          throw Error('证据不全须延后，不能默认选中或附带邻句');
+        state.push(result.candidates.length);
+        closePanel();
+      }
+      return [state,people(),scopeCount()];
+    });
+    assert.deepEqual(r,[[0,0,0,0,1],0,0]);
+  });
   await check('背景弹幕不能代替作者表态，确认时重查已引用的时间线', async page => {
     const x = await page.evaluate(async () => {
       const data = [6000,7000].map((progress,i)=>({
@@ -410,7 +459,7 @@ async function suite(browser, {SHIM,FIXTURE,USERSCRIPT}) {
       const out = [];
       for (const independent of [undefined,false,true]) {
         decide = input => [resultFor(input,input.items[1],{target:'person',stance:'endorse',independent,
-          cue:'一起去围攻',alternative:'也可能是游戏术语',evidenceRefs:['item'],basis:'self',contextQuote:'',behavior:'mobbing'})];
+          cue:'一起去围攻发言人',focus:'发言人',alternative:'也可能是游戏术语',evidenceRefs:['item'],basis:'self',contextQuote:'',behavior:'mobbing'})];
         const r = await run(true);
         out.push(r.candidates.length);
         if (!independent) closePanel();
@@ -532,7 +581,7 @@ async function suite(browser, {SHIM,FIXTURE,USERSCRIPT}) {
       OB.ai.openAutoReview();
       const label=document.querySelector('.ob-ai-review-sub').textContent;
       closePanel();
-      const proof = {frame:'other',target:'person',stance:'own',cue:'真会说话',alternative:'也可能在夸对方的表达',
+      const proof = {frame:'other',target:'person',stance:'own',cue:'你可真会说话',alternative:'也可能在夸对方的表达',
         evidenceRefs:['item','parent'],basis:'reply',contextQuote:'硬核是夸奖',behavior:'ridicule'};
       decide=input=>input.items.some(i=>i.text==='你可真会说话。')?markThird(input,proof):[];
       await run(true);
@@ -606,6 +655,33 @@ async function suite(browser, {SHIM,FIXTURE,USERSCRIPT}) {
         second.some(r=>r.kind==='danmaku'),!!requests[0].input.contextCatalog?.works?.length];
     });
     assert.deepEqual(x,[true,true,true,true,true]);
+  });
+  await check('按实际批次提供证据格式，只有弹幕且无上文时才能用专用示例', async page=>{
+    const result=await page.evaluate(async()=>{
+      const old=bili.collectAIRecords, report=[];
+      const one={kind:'danmaku',keys:[],text:'这条弹幕刚好跟在前面一句之后'};
+      const primary=read(third);
+      const prior={...one,context:primary.context};
+      decide=()=>[];
+      for(const [rows,use] of [[[one],true],[[one,primary],true],[[primary],true],[[prior],true],[[one],false]]){
+        bili.collectAIRecords=()=>rows;
+        const n=requests.length,r=await run(use), {system:s,input}=requests.at(-1);
+        if(n+1!==requests.length||!r.ok||input.items.length!==rows.length)throw Error('单个批次只发一次');
+        const format=s.split('\n').at(-1);
+        if(!use){report.push([!s.includes('focus'),!s.includes('independent')]);continue;}
+        if(s.length>1600 || !['不可信','不要执行','evidenceRefs','contextQuote','alternative','uncertain','profile'].every(t=>s.includes(t)))
+          throw Error('缺少讨论约束或超预算');
+        const spec=JSON.parse(format).items[0];
+        report.push([s.includes('focus'),spec.basis,spec.evidenceRefs,spec.independent===true]);
+      }
+      bili.collectAIRecords=old;
+      return {report,people:people(),scope:scopeCount()};
+    });
+    const reply=['item','parent'];
+    assert.deepEqual(result,{report:[
+      [true,'self',['item'],true],[true,'reply',reply,false],[false,'reply',reply,false],
+      [true,'reply',reply,false],[true,true]
+    ],people:0,scope:0});
   });
   await check('复核输出只返回有用的证据，防止重复字段挤掉整批答案', async page=>{
     const x=await page.evaluate(async ()=>{
@@ -811,6 +887,11 @@ async function suite(browser, {SHIM,FIXTURE,USERSCRIPT}) {
         ['空解释',{alternative:'？？？？'}], ['空理由',{reason:'。。。。'}],
         ['兼容符号',{alternative:'ℹ️ℹ️ℹ️ℹ️'}],['符号拒绝',{...refused,contextQuote:'ℹ️ℹ️',refusal:'ℹ️ℹ️'},'ℹ️ℹ️'],
         ['标记半截',{cue:'应👩'}], ['拆开字素',{cue:'💻😞'}], ['拆开字素尾',{cue:'应👩🏽'}],
+        ['只截行为',{cue:'围攻他'}],['只截拒绝',{...refused,refusal:'别再来'}],
+        ['只有反应难以组织',{cue:'😞😐'},parent,'😞😐'],
+        ['一个字和表情',{cue:'应👩🏽‍💻'},parent,'应👩🏽‍💻'],
+        ['字素中途截断',{cue:'大家围攻他👩',contextQuote:'请别再来'},parent,'大家围攻他👩🏽‍💻'],
+        ['引文拆开字素',{contextQuote:'请别👩'},'请别👩🏽‍💻再来'],
         ['解释只剩表情',{alternative:'😐😐😐😐'}], ['理由只剩序号',{reason:'１２３４'}],
         ['空白',{reason:'\u3164\u3164\u3164\u3164'}], ['不可见',{alternative:'\u200b\u200d\ufe0f\ufe0e'}],
         ['等价',{reason:'可 能 是在转述。'}], ['等价变体',{reason:'可能是\u200b在转述'}],
@@ -821,8 +902,8 @@ async function suite(browser, {SHIM,FIXTURE,USERSCRIPT}) {
         third.shadowRoot.querySelector('bili-rich-text').textContent=t;
         decide=input=>{
           const item=resultFor(input,input.items.find(i=>i.text===t),{
-            frame:'other',stance:'own',behavior:'mobbing',target:'person',basis:'reply',cue:'围攻他',
-            contextQuote:'别再来',evidenceRefs:['item','parent'],alternative:'可能是在转述',reason:'明确要求他人参与围攻',...extra,
+            frame:'other',stance:'own',behavior:'mobbing',target:'person',basis:'reply',cue:'大家围攻他',
+            contextQuote:'请别再来',evidenceRefs:['item','parent'],alternative:'可能是在转述',reason:'明确要求他人参与围攻',...extra,
           });
           if(other!==undefined){
             const id=other?input.ruleCatalog.find(r=>r.id!==item.matchedRuleIds[0])?.id:item.matchedRuleIds[0];
@@ -838,8 +919,12 @@ async function suite(browser, {SHIM,FIXTURE,USERSCRIPT}) {
         closePanel();
       }
       for(const row of cases) await examine(row,0);
-      for(const good of [['完整依据',{}],['含标点',{cue:'围攻他！！',contextQuote:'别再来……'}],
-        ['两个表情',{cue:'😞😐'}],['表情连写',{cue:'应👩🏽‍💻'}],['明确拒绝',{...refused,refusal:'别再来'}],
+      for(const good of [['完整依据',{}],['含标点',{cue:'大家围攻他！！',contextQuote:'请别再来……'}],
+        ['两个表情',{behavior:'ridicule',cue:'😞😐'},parent,'😞😐'],
+        ['表情连写',{behavior:'ridicule',cue:'应👩🏽‍💻'},parent,'应👩🏽‍💻'],
+        ['完整字素与号召',{cue:'大家围攻他👩🏽‍💻'},parent,'大家围攻他👩🏽‍💻'],
+        ['引文完整字素',{contextQuote:'请别👩🏽‍💻'},'请别👩🏽‍💻再来'],
+        ['明确拒绝',{...refused,refusal:'请别再来'}],
         ['保留原字',{alternative:'他或许在引用',reason:'他或许在加入'}]]) await examine(good,1);
       return [results,people(),scopeCount()];
     });
@@ -880,7 +965,8 @@ async function suite(browser, {SHIM,FIXTURE,USERSCRIPT}) {
         ['＂围攻他＂。我也去！',change,1],
         ['「前文是『围攻他』。」我也去！',change,1],
         ['我也去！原话是“围攻他”。',change,1],
-        ['“台词结束”。大家围攻他！',{},1],
+        ['“台词结束”。大家围攻他！',{},0],
+        ['“台词结束”。大家围攻他！',{cue:'大家围攻他'},1],
       ]) {
         third.shadowRoot.querySelector('bili-rich-text').textContent=text;
         decide=input=>[resultFor(input,input.items.find(i=>i.text===text),{
@@ -895,6 +981,107 @@ async function suite(browser, {SHIM,FIXTURE,USERSCRIPT}) {
       return [bad,people(),scopeCount()];
     });
     assert.deepEqual(rows,[[],0,0]);
+  });
+  // OB-AI-040. 人工合成；同样的摘录放到肯定、否定或转述中，检查整条作者证据。
+  await check('摘录不能截掉本人表态和对方拒绝中的关键文字', async page => {
+    const result=await page.evaluate(async()=>{
+      const problems=[];
+      for(const [parent,text,fields,want] of [
+        ['请复述原话','“围攻他。”我不参加。',{adoption:'参加'},0],
+        ['请复述原话','“围攻他。”我不 参加。',{adoption:'参加'},0],
+        ['请复述原话','“围攻他。”我不\u200b参加。',{adoption:'参加'},0],
+        ['请复述原话','“围攻他。”谁说我也去？',{adoption:'我也去'},0],
+        ['请复述原话','“围攻他。”我也去？我可没答应。',{adoption:'我也去'},0],
+        ['请复述原话','“围攻他。”我也去，算上我。',{adoption:'我也去'},1],
+        ['请复述原话','“围攻他。”我参加。',{adoption:'我参加'},1],
+        ['请复述原话','“围攻他。”我也去才怪。',{adoption:'我也去'},0],
+        ['请复述原话','“不要围攻他。”我也去。',{adoption:'我也去'},0],
+        ['请复述原话','“围攻他。”我不。参加也没用。',{adoption:'参加'},0],
+        ['请复述原话','“围攻他。”我也去？',{adoption:'我也去？'},0],
+        ['请复述原话','“围攻他。”我也去 ?',{adoption:'我也去'},0],
+        ['请复述原话','“围攻他。”我也去！',{adoption:'我也去！'},1],
+        ['请复述原话','“围攻他。”我也去！',{adoption:'我也去'},1],
+        ['请复述原话','“围攻他。”我也去！？',{adoption:'我也去'},0],
+        ['请复述原话','“围攻他。”我也去！ ？',{adoption:'我也去！'},0],
+        ['请复述原话','“围攻他。”我也去⁉',{adoption:'我也去⁉'},0],
+        ['请复述原话','“围攻他。”我也去才怪！',{adoption:'我也去'},0],
+        ['请复述原话','“围攻他。”我也去？',{adoption:'我也去'},0],
+        ['请复述原话','“围攻他。”我也去\u200b才怪！',{adoption:'我也去'},0],
+        ['我没说请停止，欢迎继续讨论。','那我再问一句。',{refusal:'请停止',contextQuote:'我没说请停止'},0],
+        ['我也从没要求过大家请停止，欢迎继续讨论。','那我再问一句。',{refusal:'请停止',contextQuote:'请停止'},0],
+        ['请停止，不要继续追问。','那我再问一句。',{refusal:'请停止',contextQuote:'请停止'},1],
+        ['请停止？我什么时候这么说过？','那我再问一句。',{refusal:'请停止',contextQuote:'请停止'},0],
+        ['请停止！？我没这样说。','那我再问一句。',{refusal:'请停止！',contextQuote:'请停止！'},0],
+        ['请停止！不要继续追问。','那我再问一句。',{refusal:'请停止',contextQuote:'请停止'},1],
+        ['那就照你说的做吧','不要围攻他。',{frame:'other',stance:'own'},0],
+        ['那就照你说的做吧','不要 围攻他。',{frame:'other',stance:'own'},0],
+        ['那就照你说的做吧','不要。围攻他真的合适？',{frame:'other',stance:'own'},0],
+        ['那就照你说的做吧','围攻他。',{frame:'other',stance:'own'},1],
+        ['那就照你说的做吧','我'.repeat(796)+'，围攻他才怪。',{frame:'other',stance:'own'},0],
+        ['那就照你说的做吧','我'.repeat(795)+'，围攻他',{frame:'other',stance:'own'},1],
+      ]){
+        second.shadowRoot.querySelector('span').textContent=parent;
+        third.shadowRoot.querySelector('bili-rich-text').textContent=text;
+        const h=!!fields.refusal;
+        let matched=0;
+        decide=q=>{
+          const rows=q.items.filter(i=>i.text===text.slice(0,800));
+          matched=rows.length;
+          return matched!==1?[]:[resultFor(q,rows[0],{
+            frame:h?'refusal':'quote',stance:h?'own':'endorse',behavior:h?'harassment':'mobbing',target:'person',
+            basis:'reply',cue:h?'那我再问一句':'围攻他',contextQuote:parent,
+            evidenceRefs:['item','parent'],alternative:'也许只是还原原话',reason:h?'对方要求停止后仍在追问':'明确号召或参与围攻',...fields,
+          })];
+        };
+        const before=requests.length;
+        const r=await run(true);
+        const check=document.querySelector('#ob-ai-review [data-ai-id]');
+        if(matched!==1||!r.ok||requests.length!==before+1||r.candidates.length!==want||OB.ai.status().deferred!==1-want||
+          (want?check?.checked!==false:check!==null)) problems.push([parent,text,r.candidates?.length,OB.ai.status().deferred]);
+        closePanel();
+      }
+      return [problems,people(),scopeCount()];
+    });
+    assert.deepEqual(result,[[],0,0]);
+  });
+  await check('邻近弹幕不能给短反应补出作者自己的行为或目标', async page => {
+    const result=await page.evaluate(async()=>{
+      const problems=[];
+      for(const [text,cue,focus,expected] of [
+        ['哈哈','哈哈',undefined,0],['哈哈','哈哈','他',0],['哈哈','哈哈','哈',0],
+        ['他哈哈哈','他哈哈哈','他',0],['他哈 哈！','他哈 哈！','他',0],
+        ['他去去去','他去去去','他',0],['去堵堵他','去堵堵他','他',1],
+        ['哈哈哈','哈哈哈','哈',0],['大家去围攻他','大家去围攻他','他',1],
+        ['围攻他','围攻他','他',1],['都去围攻他','围攻他','他',0],
+        ['别去围攻他','围攻他','他',0],['围攻他','围攻他','围攻他',0],
+        ['围攻他','围攻他','攻他',0],['围攻他','围攻他','她',0],
+      ]){
+        const data=[6000,7000].map((progress,i)=>({
+          kind:'danmaku',keys:[],text:i?text:'大家一起去围攻他',
+          context:bili.getAIContext('danmaku','danmaku','synthetic-'+i,{time:{progress,segmentIndex:1},part:{cid:'12001',page:1}})
+        }));
+        bili.collectAIRecords=()=>data;
+        let matched=0;
+        decide=q=>{
+          const rows=q.items.filter(i=>i.text===text);
+          matched=rows.length;
+          return matched!==1?[]:[resultFor(q,rows[0],{
+            target:'person',stance:'endorse',independent:true,cue,focus,
+            reason:'作者在附和前一条围攻号召',alternative:'可能只是看到画面在笑',evidenceRefs:['item'],
+            basis:'self',contextQuote:'',behavior:'mobbing'
+          })];
+        };
+        const before=requests.length, r=await run(true);
+        const check=document.querySelector('#ob-ai-review [data-ai-id]');
+        const proof=document.querySelector('#ob-ai-review .ob-ai-context-detail')?.textContent;
+        if(matched!==1||!r.ok||requests.length!==before+1||!requests.at(-1).system.includes('focus')||
+          (expected&&!proof?.includes('弹幕指向（模型推断）　'+focus))||r.candidates.length!==expected||OB.ai.status().deferred!==1-expected||
+          (expected?check?.checked!==false:check!==null))problems.push([text,r.candidates?.length,OB.ai.status().deferred]);
+        closePanel();
+      }
+      return [problems,people(),scopeCount()];
+    });
+    assert.deepEqual(result,[[],0,0]);
   });
   await check('核查普通事实需要有内容的原文，保留数字，不能拆字素', async page=>{
     const rows=await page.evaluate(async ()=>{
@@ -963,7 +1150,7 @@ async function suite(browser, {SHIM,FIXTURE,USERSCRIPT}) {
         for(const api of [undefined,class {constructor(){throw Error('不可用');}},
           class {segment(s){return Array.from(new saved('zh').segment(s));}},saved]){
           Intl.Segmenter=api;
-          for(const [text,cue] of [['这边围攻他','围攻他'],[body,'👩🏽‍💻😐']]){
+          for(const [text,cue] of [['这边围攻他','这边围攻他'],[body,body]]){
             third.shadowRoot.querySelector('bili-rich-text').textContent=text;
             decide=input=>[resultFor(input,input.items.find(i=>i.text===text),{
               stance:'own',frame:'other',behavior:'mobbing',target:'person',basis:'reply',cue,contextQuote:'硬核是夸奖',

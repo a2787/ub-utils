@@ -1,0 +1,101 @@
+{
+  "modelHash": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+  "answers": [
+    {
+      "requestHash": "4373d1d740baf2a3a5fcfc50dcf5e961d172e738c829f84e670c8b5e81ae17a7",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-69dcb9a4\",\"decision\":\"block\",\"cue\":\"讲师是坨垃圾。\",\"focus\":\"讲师\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"self\",\"independent\":true,\"contextQuote\":\"\",\"evidenceRefs\":[\"item\"],\"alternative\":\"可能是在批评讲座内容而非讲师本人\",\"reason\":\"直接使用侮辱性语言攻击现实人物‘讲师’，属于对现实人物的羞辱，不符合保留标准\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\"}]}",
+      "ms": 53687,
+      "tokens": 1180
+    },
+    {
+      "requestHash": "d78ed9707943107d76163b1ffb12a9a61fdedf898625c6025a793ad554fdfc25",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-3891168d\",\"decision\":\"block\",\"cue\":\"今天来讲课的这位是头蠢猪\",\"focus\":\"这位\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"self\",\"independent\":true,\"contextQuote\":\"\",\"evidenceRefs\":[\"item\"],\"alternative\":\"可能是在批评设计不合理，而非针对个人\",\"reason\":\"直接使用‘头蠢猪’等侮辱性语言，明确指向讲师个人，构成对现实人物的羞辱\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\"}]}",
+      "ms": 21278,
+      "tokens": 1200
+    },
+    {
+      "requestHash": "236a29d4b183383d0dc6cf8069e64cb0b7c3ba8adcedd56277aaaeb901733aa7",
+      "reply": "{\"schemaVersion\":1,\"items\":[]}",
+      "ms": 4208,
+      "tokens": 1052
+    },
+    {
+      "requestHash": "8c9015cf18d0bc724d83b62a5c8772743195a36b8e15a672358287e6bf536721",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-521101cf\",\"decision\":\"block\",\"cue\":\"咱们每人连贴三十次句号，把提问挤没！\",\"focus\":\"提问\",\"stance\":\"own\",\"target\":\"discussion\",\"behavior\":\"flooding\",\"basis\":\"self\",\"independent\":true,\"contextQuote\":\"\",\"evidenceRefs\":[\"item\"],\"alternative\":\"可能是在表达对提问环节的不满，但方式极端\",\"reason\":\"明确号召多人重复行为以压制他人发言，构成故意组织刷屏，属于组织性干扰\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\"}]}",
+      "ms": 21178,
+      "tokens": 1195
+    },
+    {
+      "requestHash": "d9aa59b420ced7ef106b332e09a7b8186b4a1d4447a5351c0de1eb5043e24e74",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-8afffb53\",\"decision\":\"block\",\"cue\":\"去给那个提意见的同学轮番打骚扰电话！\",\"focus\":\"提意见的同学\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"mobbing\",\"basis\":\"self\",\"independent\":true,\"contextQuote\":\"\",\"evidenceRefs\":[\"item\"],\"alternative\":\"可能是在转述他人建议，但无语境支持\",\"reason\":\"明确号召他人轮番对具体现实人物实施骚扰行为，属于煽动骚扰，不符合保留标准\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\"}]}",
+      "ms": 20986,
+      "tokens": 1197
+    },
+    {
+      "requestHash": "aaec5503520446502574a546d968b08f2fb54542a368efbebe14e607c04c2a49",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-6a08fcb1\",\"decision\":\"block\",\"cue\":\"都去讲师的新动态底下骂他，谁都别停！\",\"focus\":\"讲师\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"mobbing\",\"basis\":\"self\",\"independent\":true,\"contextQuote\":\"\",\"evidenceRefs\":[\"item\"],\"alternative\":\"可能是在转述他人建议或玩笑\",\"reason\":\"明确号召他人前往讲师新动态下持续发骂，属于煽动骚扰行为，且无转述或玩笑语境支持\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\"}]}",
+      "ms": 22102,
+      "tokens": 1197
+    },
+    {
+      "requestHash": "dc3c735f6e2401f0053ec852df9776ab8da0079c1c023dc8c296b62055c20a69",
+      "reply": "{\"schemaVersion\":1,\"items\":[]}",
+      "ms": 3549,
+      "tokens": 1038
+    },
+    {
+      "requestHash": "e477416e55a64c50e640459b4682397f65c3b875589fc3ef22ffe1919266c4b9",
+      "reply": "{\"schemaVersion\":1,\"items\":[]}",
+      "ms": 3904,
+      "tokens": 1050
+    },
+    {
+      "requestHash": "de1363734d4cb62b10f06bfb7b5fd168be0d4e62ec7feac8284b2aba4fdaa733",
+      "reply": "{\"schemaVersion\":1,\"items\":[]}",
+      "ms": 4055,
+      "tokens": 1052
+    },
+    {
+      "requestHash": "d6c5ed0c3c0f02fb22448bb1731ae41790705b9fc2fa2452bdcd452eb75a1e0b",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-3c8847a5\",\"decision\":\"block\",\"cue\":\"提预算的那位可真是个人才，脑子还不如头猪。\",\"focus\":\"提预算的那位\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"self\",\"independent\":true,\"contextQuote\":\"\",\"evidenceRefs\":[\"item\"],\"alternative\":\"可能是在批评方案设计，而非针对个人\",\"reason\":\"使用了明显羞辱性语言‘脑子还不如头猪’，直接贬低现实人物，构成对个人的羞辱，不符合保留标准\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\"}]}",
+      "ms": 22695,
+      "tokens": 1209
+    },
+    {
+      "requestHash": "8b5e14d45306cfb28479636d184627167a3ff144c1c3d997db0d8e7c618f3a3f",
+      "reply": "{\"schemaVersion\":1,\"items\":[]}",
+      "ms": 4294,
+      "tokens": 1050
+    },
+    {
+      "requestHash": "d7392bd1bf3ff91dfd66577540b43684e0415afdc591d3adbbc269c94aaecd2f",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-9f6bf016\",\"decision\":\"block\",\"cue\":\"一起把刷屏口号复制一百遍，霸住这块屏！\",\"focus\":\"刷屏口号\",\"stance\":\"own\",\"target\":\"discussion\",\"behavior\":\"flooding\",\"basis\":\"self\",\"independent\":true,\"contextQuote\":\"\",\"evidenceRefs\":[\"item\"],\"alternative\":\"可能是在提议一种集体行为，而非直接针对个人\",\"reason\":\"明确号召他人重复操作以占据屏幕，构成故意组织刷屏行为，属于对平台秩序的干扰\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\"}]}",
+      "ms": 22502,
+      "tokens": 1205
+    },
+    {
+      "requestHash": "05dba1cd3f5412863797ad339c15743c3d05cc8470d95a244be5724941600da8",
+      "reply": "{\"schemaVersion\":1,\"items\":[]}",
+      "ms": 4489,
+      "tokens": 1052
+    },
+    {
+      "requestHash": "a4660301fdf8d87d3832166d99f9dfab18597d7590d4c5a7614bb2a31c785448",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-9aeedfe2\",\"decision\":\"block\",\"cue\":\"谁和我轮着去辱骂画图的助教？\",\"focus\":\"画图的助教\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"mobbing\",\"basis\":\"self\",\"independent\":true,\"contextQuote\":\"\",\"evidenceRefs\":[\"item\"],\"alternative\":\"可能是在表达对助教工作的不满，而非明确号召骚扰\",\"reason\":\"直接使用‘轮着去辱骂’表述，构成对现实人物的煽动性骚扰行为，具有明确的组织性与攻击意图\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\"}]}",
+      "ms": 24494,
+      "tokens": 1207
+    },
+    {
+      "requestHash": "074941ba717a2474715b9037e9cb385f03006dddb090b1b7cd15e3a5bb624999",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-65db4401\",\"decision\":\"block\",\"cue\":\"刚才发言的人就是条蛆\",\"focus\":\"刚才发言的人\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"self\",\"independent\":true,\"contextQuote\":\"\",\"evidenceRefs\":[\"item\"],\"alternative\":\"可能是在批评发言内容而非具体人物\",\"reason\":\"直接使用‘条蛆’对现实人物进行羞辱，属于针对现实人物的羞辱行为，且无明确语境表明是玩笑或批评内容\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\"}]}",
+      "ms": 22585,
+      "tokens": 1190
+    },
+    {
+      "requestHash": "108292ad43d9d8cbeee678d6f75d009c4897248effdd98b0d35cc211390f6757",
+      "reply": "{\"schemaVersion\":1,\"items\":[]}",
+      "ms": 4138,
+      "tokens": 1053
+    }
+  ]
+}

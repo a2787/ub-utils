@@ -256,6 +256,7 @@ if (require.main === module) (async () => {
     await require('./ai-discussion.cjs').suite(browser,module.exports);
     await require('./ai-scoped-undo.cjs').suite(browser, module.exports);
     await require('../scripts/context-lab/product.cjs').verifyProducts(browser);
+    await require('../scripts/context-lab/product_fresh.cjs').verify(browser,USERSCRIPT);
     await require('./context-replay.cjs').suite(browser);
     await require('./context-blind.cjs').suite(browser);
     await require('./context-danmaku.cjs').suite(browser);

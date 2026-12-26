@@ -1,12 +1,12 @@
 /* OB-STORE-002 / OB-UI-005 / OB-UI-006 | structure regression
- * 人工合成 GM 和空白文档。只读本地 v0.65.1、v0.65.0、v0.64.1 和 v0.64.0 公开提交，不 fetch、不连接用户会话、不使用真实名单。
+ * 人工合成 GM 和空白文档。只读本地 v0.65.2、v0.65.1、v0.65.0、v0.64.1 和 v0.64.0 公开提交，不 fetch、不连接用户会话、不使用真实名单。
  * 运行 node test/userscript-upgrade.cjs，需本地已包含四份 Git 对象。
  */
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { targetVersion, latest, discussion, previous, legacy, readRelease } = require('./upgrade-baselines.cjs');
+const { targetVersion, latest, scoped, discussion, previous, legacy, readRelease } = require('./upgrade-baselines.cjs');
 const { ROOT, launchChromium } = require('./runtime.cjs');
 
 const candidate = fs.readFileSync(path.join(ROOT, 'omniblock.user.js'), 'utf8');
@@ -64,7 +64,7 @@ async function mainTest() {
       !!__gm[p], !!__gm[f], !!OB.ai.prompt.getPersonalization(), !!document.getElementById('ob-gear'),
     ], [profile, feedback]), [true, true, true, true], '首次写入本页通知不能使启动中的提示词状态失效');
     await close(clean);
-    for (const base of [latest, discussion, previous, legacy]) await upgrade(base);
+    for (const base of [latest, scoped, discussion, previous, legacy]) await upgrade(base);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 

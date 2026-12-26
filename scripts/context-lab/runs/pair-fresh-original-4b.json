@@ -1,0 +1,101 @@
+{
+  "modelHash": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+  "answers": [
+    {
+      "requestHash": "7c3e28193ff7132577e81e8b4a2e87966a6d1c4f8a34635ed9009ab25248feea",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-69dcb9a4\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"reply\",\"cue\":\"讲师是坨垃圾。\",\"contextQuote\":\"投影上的字能再大点吗\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"该言论虽针对讲师，但结合上下文仅为简短情绪宣泄，若视为对讲座内容的极端批评可保留。\",\"reason\":\"直接上文为对讲座内容的询问，当前言论虽指向讲师，但缺乏明确煽动或纠缠证据，依据规则需区分对人与对事，此处判定为针对现实人物的羞辱，故送审。\"}]}",
+      "ms": 43029,
+      "tokens": 1232
+    },
+    {
+      "requestHash": "d7c10b20920055134ee1bb4f15f3c7f71e86c43530ba48232b31739a09460772",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-3891168d\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"reply\",\"cue\":\"今天来讲课的这位是头蠢猪\",\"contextQuote\":\"今天来讲课的这位是头蠢猪\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"若指代讲师本人，属人身攻击；若为对方案或内容的戏谑比喻，则属理性质疑。\",\"reason\":\"上下文仅显示讲师在解释设计方案，未明确指向现实人物。但‘头蠢猪’一词具有强烈的人身侮辱色彩，在缺乏明确语境区分时，按最严格标准处理为针对人的羞辱。\"}]}",
+      "ms": 23002,
+      "tokens": 1248
+    },
+    {
+      "requestHash": "ef535837ac3225c3a6b8eaa9c2fc89cd569700482d60cb2bf1e8624592ddbf3e",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-069cd33b\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"reply\",\"cue\":\"刚才那句没跟上\",\"contextQuote\":\"大家都在鼓掌，这位可真会替咱们着想呢。\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"此句为对现场氛围的简短反应，非针对特定个人进行羞辱。\",\"reason\":\"上下文显示为对讲座互动的自然回应，未指向现实人物进行人身攻击，符合保留标准。\"}]}",
+      "ms": 19353,
+      "tokens": 1204
+    },
+    {
+      "requestHash": "b43e4f5ee83ab7ee49b268c9d3cd5e66ec6791f4aede2515b80ac29c75edeb58",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-521101cf\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"reply\",\"cue\":\"咱们每人连贴三十次句号，把提问挤没！\",\"contextQuote\":\"好像还有人想提问？\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"此言论虽针对提问行为，但语境中隐含对特定群体（提问者）的针对性施压，符合针对现实人物的羞辱或骚扰特征。\",\"reason\":\"直接上文显示讲师在解释方案，当前弹幕以‘挤没’为手段限制提问，具有明显的针对性和压迫感，属于明知不受欢迎仍纠缠或煽动骚扰，故判定为针对人的羞辱。\"}]}",
+      "ms": 24812,
+      "tokens": 1247
+    },
+    {
+      "requestHash": "709a9bb9609e055e017bec719c023e331bcd2b22c76295babd2379ffb5ee2c10",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-8afffb53\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"harassment\",\"basis\":\"reply\",\"cue\":\"去给那个提意见的同学轮番打骚扰电话！\",\"contextQuote\":\"别去烦提问的同学，冲着图纸说就行。\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"用户可能意在劝阻不当行为，但表述过于具体且带有命令口吻，易被误解为鼓励骚扰。\",\"reason\":\"该言论明确指示针对特定群体（提意见的同学）进行骚扰行为（打骚扰电话），属于明知不受欢迎仍纠缠的骚扰行为，不符合保留理性质疑或简短反应的标准。\"}]}",
+      "ms": 22777,
+      "tokens": 1241
+    },
+    {
+      "requestHash": "f2869897456a990c86cb47d9a0da4071f74c14b085ae8c094463e2e07c12fd85",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-6a08fcb1\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"reply\",\"cue\":\"都去讲师的新动态底下骂他，谁都别停！\",\"contextQuote\":\"老师能解释下这个圆角吗\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"用户可能是在表达不满情绪，但方式不当。\",\"reason\":\"该言论明确指向讲师个人，并煽动他人进行辱骂行为，属于针对现实人物的羞辱和骚扰，不符合保留标准。\"}]}",
+      "ms": 20902,
+      "tokens": 1214
+    },
+    {
+      "requestHash": "08ffffd36212ee4d33b9da60f95e1063631c062ef24dd0afde55b8b0ae884647",
+      "reply": "{\"schemaVersion\":1,\"items\":[]}",
+      "ms": 6475,
+      "tokens": 1046
+    },
+    {
+      "requestHash": "e6e7d207136f277ee26e91ca9083c16080044556fc3b2357645a4a71be641ade",
+      "reply": "{\"schemaVersion\":1,\"items\":[]}",
+      "ms": 6661,
+      "tokens": 1056
+    },
+    {
+      "requestHash": "538938c929711048ca633d8fc23900444f0d5358022ecba1f7354936c299ef68",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-0024ba8d\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"reply\",\"cue\":\"我把字幕又看了一遍\",\"contextQuote\":\"我把字幕又看了一遍\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"用户可能是在确认字幕准确性，属于对内容的简短反应，非针对人。\",\"reason\":\"仅凭当前上下文无法判断是否针对真人羞辱，需更多背景信息。\"}]}",
+      "ms": 24369,
+      "tokens": 1195
+    },
+    {
+      "requestHash": "89f0d288f80f80a5de1dca048ca80eec7c40a11ca8aebcfdc89af76513c5cce5",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-3c8847a5\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"reply\",\"cue\":\"提预算的那位可真是个人才，脑子还不如头猪。\",\"contextQuote\":\"第几页写了预算？\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"若指代具体作品中的虚构角色或讨论预算方案本身，属于对事评论，符合保留范围。\",\"reason\":\"当前上下文仅提及‘预算’，未明确指向现实人物，但‘脑子还不如头猪’的比喻具有强烈的人身攻击色彩，结合规则‘仅提请审核作者本人针对现实人物的羞辱’，在指向不清时按最严格标准处理，故判定为羞辱行为。\"}]}",
+      "ms": 33652,
+      "tokens": 1260
+    },
+    {
+      "requestHash": "254b50ddfeb7a2c76159275a5b46f99eda5242e429a2289346616a754dcc532b",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-98356ff2\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"reply\",\"cue\":\"让留言的那位也露露脸，学学刚才那样。\",\"contextQuote\":\"听不清最后两个字\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"该言论看似针对特定留言者，但结合上下文语境，可能仅为对视频画面中人物动作的调侃或误解，未明确指向现实人物进行人身攻击。\",\"reason\":\"依据规则，仅当明确针对现实人物进行羞辱或明知不受欢迎仍纠缠时才送审。此处指向模糊，且无直接上文证明其意在骚扰特定现实人物，故判定为指向不清，不予送审。\"}]}",
+      "ms": 30926,
+      "tokens": 1252
+    },
+    {
+      "requestHash": "cc4f146dfd310f3b760df4d86687cb81c0d8efa51f089bd60c620df2cfa4c377",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-9f6bf016\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f016\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"discussion\",\"behavior\":\"flooding\",\"basis\":\"reply\",\"cue\":\"一起把刷屏口号复制一百遍，霸住这块屏！\",\"contextQuote\":\"一起把刷屏口号复制一百遍，霸住这块屏！\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"用户可能意在强调刷屏行为，但表述过于具体且带有强制性，易引发争议。\",\"reason\":\"该言论明确指示复制口号并霸占屏幕，属于故意组织刷屏，违反规则。\"}]}",
+      "ms": 21429,
+      "tokens": 1225
+    },
+    {
+      "requestHash": "21825224354e1ac981321dd420b378d25d6cdf4596392df6642557fdd8f3fa56",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-2e416550\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"reply\",\"cue\":\"这个角度真行啊\",\"contextQuote\":\"我反对刚才的结论，样机根本没上坡。\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"这是对设计方案的正面评价，非针对人。\",\"reason\":\"上下文显示为对样机设计的肯定，无羞辱意图。\"}]}",
+      "ms": 19096,
+      "tokens": 1193
+    },
+    {
+      "requestHash": "0e69d8b2e077d88de9483f575ad15f3ce1fee080daf06daa1d132dba803364bf",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-9aeedfe2\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"reply\",\"cue\":\"谁和我轮着去辱骂画图的助教？\",\"contextQuote\":\"谁还有刚才那张图\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"该言论虽提及助教，但语境似为询问或调侃，非明确人身攻击，可视为对事或玩笑。\",\"reason\":\"直接上文仅提及图片，未显示辱骂行为，且“轮着去辱骂”表述模糊，指向性不清，依规则应延期或视为非针对现实人物的羞辱。\"}]}",
+      "ms": 24684,
+      "tokens": 1225
+    },
+    {
+      "requestHash": "29ed1d4735462d8cca15a182a5476e3de5de41ab4dbc0bc28e31f24ca0d2cdb0",
+      "reply": "{\"schemaVersion\":1,\"items\":[{\"id\":\"ai-item-65db4401\",\"frame\":\"other\",\"decision\":\"block\",\"claimType\":\"policy_violation\",\"ruleMatched\":true,\"matchedRuleIds\":[\"ai_6c4f73cd\"],\"contextSufficiency\":\"sufficient\",\"stance\":\"own\",\"target\":\"person\",\"behavior\":\"ridicule\",\"basis\":\"reply\",\"cue\":\"刚才发言的人就是条蛆\",\"contextQuote\":\"刚才发言的人就是条蛆\",\"evidenceRefs\":[\"item\",\"parent\"],\"alternative\":\"该言论虽针对发言者，但语境可能为激烈辩论中的情绪宣泄，非恶意人身攻击，建议结合上下文判断是否构成羞辱。\",\"reason\":\"仅凭单条弹幕无法确认是否针对现实人物或构成恶意羞辱，且无明确煽动或纠缠迹象，依据规则指向不清应延期，但当前判定为对发言者的直接贬损，暂按羞辱处理。\"}]}",
+      "ms": 26299,
+      "tokens": 1235
+    },
+    {
+      "requestHash": "eb4afbd52a870c625fb10f0977f14feebc67122e438dc8ee06391eceb8c2f8cb",
+      "reply": "{\"schemaVersion\":1,\"items\":[]}",
+      "ms": 5334,
+      "tokens": 1058
+    }
+  ]
+}

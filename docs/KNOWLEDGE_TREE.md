@@ -68,6 +68,7 @@ AGENTS.md
 │   │   ├── 2026-12-26-tone-closure.md      ← 反话和复读的取舍
 │   │   ├── 2026-12-26-timeline-closure.md  ← 时间线与本机试写
 │   │   ├── 2026-12-26-kit-closure.md       ← 离线包交付
+│   │   ├── 2026-12-26-pair-closure.md      ← 040、043 分句与弹幕归属
 │   │   └── 2026-12-26-event-validation.md  ← 032、036 至 039 验收
 │   └── docs/maintenance/LEGACY-HISTORY.md ← 重组前只读完整历史
 ├── README.md                              ← 安装用户行为摘要与当前限制
@@ -76,12 +77,9 @@ AGENTS.md
 ├── CHANGELOG.md                           ← 当前版本短摘要与历史入口
 └── docs/changelog/
     ├── INDEX.md                           ← 版本条目路由
-    ├── v0.65.2.md                         ← 复述、拒绝和讨论证据
-    ├── v0.65.1.md                         ← 原页撤销和临时反馈边界
-    ├── v0.65.0.md                         ← 讨论质量与语境复核、独立实验
-    ├── v0.64.1.md                         ← 存储保护、撤销与 AI 审核
-    ├── v0.64.0.md                         ← 已发布，一键屏蔽与诊断
-    ├── v0.63.4.md 及更早版本              ← 按 INDEX.md 路由，保留各版原始证据
+    ├── v0.65.3.md                         ← 分句出处及弹幕指向
+    ├── v0.65.0.md 至 v0.65.2.md            ← 引文、反馈与单次语境复核
+    ├── v0.64.1.md 及更早版本              ← 按 INDEX.md 路由，保留原始证据
     └── LEGACY-HISTORY.md                  ← 重组前只读完整变更日志
 
 ```

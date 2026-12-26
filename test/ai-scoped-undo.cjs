@@ -41,7 +41,7 @@ function setup() {
     const decide = {
       id: item.id, decision: 'block', claimType: 'policy_violation', ruleMatched: true,
       matchedRuleIds: [q.ruleCatalog.at(-1).id], contextSufficiency: 'sufficient', behavior: 'mobbing',
-      target: 'person', stance: 'own', cue: '堵他的私信', contextQuote: '', basis: 'self',
+      target: 'person', stance: 'own', cue: '都去堵他的私信', focus: '他', contextQuote: '', basis: 'self',
       evidenceRefs: ['item'], alternative: '也可能在复述台词', reason: '号召围堵真人私信', independent: true,
     };
     const response = { choices: [{ message: { content: JSON.stringify({ schemaVersion: 1, items: [decide] }) } }] };

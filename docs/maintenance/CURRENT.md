@@ -4,10 +4,18 @@
 
 ## 当前版本
 
-- 桌面 Tampermonkey 已发布 [v0.65.2](https://github.com/a2787/ub-utils/releases/tag/v0.65.2)，构建 `0.65.2-discussion-evidence`。
+- 桌面 Tampermonkey 本地候选 v0.65.3，构建 `0.65.3-whole-clause`。公开版仍为 [v0.65.2](https://github.com/a2787/ub-utils/releases/tag/v0.65.2)。
 - 最近验证的源码快照：`b23a73bfb10776474bbc7f18baa01208a982c887`（已提交版本 v0.65.2）
-- 当前候选源码 SHA-256：`86c060ddf608ad865eafb009a7d0d25deb098b2075471fd89f9e9e9be9ab8def`（UTF-8，CRLF 转 LF，保留末尾换行）
-- [本版行为与回退](../changelog/v0.65.2.md) · [计划](PLAN.md) · [决策](../decisions/0005-context-review.md) · [语境实验](../../scripts/context-lab/README.md)
+- 当前候选源码 SHA-256：`44b30eabc0bd2c34aaf6e4eed545880da965e0b47a65e735fc4b1b9898ecca46`（UTF-8，CRLF 转 LF，保留末尾换行）
+- [本版行为与回退](../changelog/v0.65.3.md) · [计划](PLAN.md) · [决策](../decisions/0005-context-review.md) · [语境实验](../../scripts/context-lab/README.md)
+
+## 2026-12-26 逐人核对与完整分句
+
+- `structure regression`　OB-AI-040、043。按[两人对照](../../scripts/context-lab/CONTRACT.md)锁定 16 对人工合成弹幕和旧、新脚本请求后，本机完成 64 次录制。`node scripts/context-lab/product_fresh.cjs replay` 核对四份完整答复与全部回放。两款模型的后一句找回数各从 0/6 提到 5/6。前一句从 0/4 到 2/4、4/4。错送均 0。要求不确定的后句仅明确答对 1/4、0/4。两者都漏了连续两个刷屏号召的后一句。
+- `structure regression`　逐项复读 7、9 条实际建议，原文归属与理由方向满足预设。4B 第 4 对将刷屏归成围攻，5、10、15 可能把行为或骂人的词直接当成对象。Instruct 第 2、10 对的另一种解释引入了没有充分依据的背景。按预设限人工复核，不提高权限。首版草稿中无声明、否认独立、改引标题也进入建议，修正后拒绝三项。`node test/ai-discussion.cjs` 47 组通过，脚本 23498/23500 行。
+- `structure regression`　`node test/userscript-assembly.cjs --isolated` LF 源码相符。`node test/userscript-upgrade.cjs` 逐版保留 5 个 GM 值。`node test/tampermonkey-offline.cjs` 首装和 0.65.2、0.65.1、0.65.0、0.64.1、0.64.0 五路升级均通过，隔离 Tampermonkey 5.5.1，最旧版自身初次启动仍有一次已知异常。另测 `node test/degraded-storage.cjs` 15 项通过、页面错误 0。`node test/maintenance-check.cjs --local-only` 55 步通过，含已封存的两模型实际候选请求与回放。详见[计划归档](plans/2026-12-26-pair-closure.md)。
+- `blocked`　Mimosa scan-2026-12-26T14-07-40.314Z-498789733f1b，三份文件与封存 `8f9241492d62d8024f5f51f6ae8649294bcfe5635384a19aef65461b58f2e760` 核对相符。选中 34 个文件，读取和解析失败 0。15 高、28 中、1 低，44 个发现编号与上一轮相同。仍有覆盖缺口，结论 `inconclusive`。
+- `blocked`　没有真人标注和生产站观察。脚本使用读者所选模型，不携带本机权重，不能外推上述样本的表现。
 
 ## 2026-12-26 同一个人的两件事
 
@@ -15,7 +23,7 @@
 
 - `structure regression`　OB-AI-041。[事件对照](../../scripts/context-lab/EVENTS.md)复用 72 条开发弹幕，单字、BGE、联合排序、多数法分别选对 58、63、62、66，换掉证据仍然硬选 24、36、36、30 条（共 36）。双阈值投票分别为完整时选对 29，选错 0，缺据时仍选 2。仅用于排错。四选阅读另计。
 - `structure regression`　开发中先复现未拦截跨层或被替换的记录、未校验清单完整性。补正后 `node scripts/context-lab/check.cjs` 226 项中含事件 11 项，`python -B -X utf8 scripts/context-lab/event_rank_test.py` 四项通过。EVENTS.md 超限反例先失败，纳入文档门禁后通过。叙述与计划分别见 [CURRENT 归档](plans/2026-12-26-event-validation.md)与 [PLAN](PLAN.md)。
-- `blocked`　预先切好的两段文字不等于自动识别音视频。独立题尚未推理，真实弹幕和语义有效性尚无结论。
+- `blocked`　预先切好的两段文字不等于自动识别音视频。独立题尚未完成评测，真实弹幕和语义有效性尚无结论。
 - `structure regression`　双人弹幕[方法](https://github.com/a2787/ub-utils/actions/runs/51953114588)与[封存](https://github.com/a2787/ub-utils/actions/runs/51953456327)的 CI 通过，未更改安装脚本。
 
 ## 2026-12-26 分开核算两位弹幕作者
