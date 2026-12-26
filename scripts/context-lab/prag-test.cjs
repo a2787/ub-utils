@@ -209,3 +209,23 @@ test('冻结方法、校准文本与旧材料有可回读来源',()=>{
   assert.equal(prior().length,1912);
   checkLock();
 });
+
+test('封存的反话交叉、同人换事和独立题只能生成原定的问题',()=>{
+  const {hash}=require('./method.cjs'),{read}=require('./dm_cases.cjs');
+  const {digest}=require('./target_score.cjs'),{recipe}=require('./prag_seal.cjs');
+  assert.equal(hash(read('prag_lock.cjs')),'6a680241262ee77471b005d8f970b28c31fc7060758970ca8855c6f8defff5e6');
+  const sets=require('./prag_data.cjs').data(), jobs=deck(sets);
+  assert.deepEqual([...Object.values(sets).map(r=>r.length),jobs.length,
+    ...[0,3,4].map(n=>jobs.filter(v=>v.n===n).length)],[144,72,48,4544,408,828,3308]);
+  assert.equal(digest(jobs),recipe);
+  assert.equal(recipe,'fb1cfe408cddd285b563f4031a62f2e745ba411a14f28cb1a812e70fe1ef4305');
+  const {pair,turn,single}=sets;
+  for(const rows of [pair,turn]){
+    for(const r of rows){
+      assert.equal(rows.filter(v=>v.text===r.text).length,rows===pair?4:2);
+      const both=rows.filter(v=>v.facts.join('')===r.facts.join(''));
+      assert.equal(both.length,2); assert.notEqual(both[0].mark,both[1].mark);
+    }
+  }
+  for(const kind of kinds) for(const c of 'SCHU') assert.equal(single.filter(r=>r.kind===kind&&r.mark===c).length,4);
+});
