@@ -11,6 +11,23 @@ const prior=data(),raw=recording();
 const row=scenarios(prior[0])[0];
 const scores=k=>[0,1,2,3].map(v=>v===k?-0.01:-8);
 
+test('新旧批不重用整句，密封两批的 2016 个单次问题，不把已知分数带入',()=>{
+  const sets=require('./scene_data.cjs').data();
+  const jobs=deck(sets);
+  const {digest}=require('./target_score.cjs');
+  const seal=require('./scene_seal.cjs');
+  assert.equal(digest(jobs),seal.recipe);
+  assert.deepEqual([sets.prior.length,sets.fresh.length,jobs.length],[24,24,2016]);
+  const words=new Set(sets.prior.flatMap(r=>[...r.scenes,...r.lines]));
+  for(const r of sets.fresh) for(const s of [...r.scenes,...r.lines]) assert(!words.has(s));
+  for(const j of jobs){
+    const part=JSON.parse(j.input.messages[1].content);
+    assert.deepEqual(Object.keys(part),['作品说明','当前弹幕']);
+    assert.deepEqual(Object.keys(part.作品说明),['A','B','C']);
+    assert.deepEqual(j.options,['A','B','C','X']);
+  }
+});
+
 test('036 固定分数、反例和整组区间，复算每种拒选的代价',()=>{
   const {table,vsLetters,vsLevel,pass}=evaluate(prior,raw);
   assert.deepEqual(Object.values(table).map(v=>[v.right,v.wrong,v.skip,v.missing,v.unknown,v.both]),[
