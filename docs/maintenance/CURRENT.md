@@ -9,6 +9,16 @@
 - 当前候选源码 SHA-256：`86c060ddf608ad865eafb009a7d0d25deb098b2075471fd89f9e9e9be9ab8def`（UTF-8，CRLF 转 LF，保留末尾换行）
 - [本版行为与回退](../changelog/v0.65.2.md) · [计划](PLAN.md) · [决策](../decisions/0005-context-review.md) · [语境实验](../../scripts/context-lab/README.md)
 
+## 2026-12-26 离线语境实验室交付
+
+- `structure regression`　OB-AI-033、OB-REL-005。工具源码 [eb9da47](https://github.com/a2787/ub-utils/commit/eb9da476efe3ad9b0dbca8fad545419ff6d15719) 的 [CI](https://github.com/a2787/ub-utils/actions/runs/51946193775) 通过。两种换行的独立检出重建一致，`node test/context-kit.cjs` 验首页及八页通过。首次将 [ZIP](https://github.com/a2787/ub-utils/releases/download/v0.65.2/OmniBlock-Lab-v0.65.2.zip) 随 v0.65.2 提供，未变更脚本、标签或发布说明。经 GitHub 下载回本机，1336281 字节，11 文件及 10 个内部摘要逐一相符。Node 和 Python 复核通过。[精确来源与 SHA-256](../../scripts/context-lab/KIT.md)
+- `blocked`　合成材料与离线录制，尚无独立读者证据、实际页面或真实评论误伤率。
+
+## 2026-12-26 弹幕被当作直接回复的复现
+
+- `structure regression`　OB-AI-040/043。按合成时间先后排列八对弹幕，断言请求里没有直接回复。Qwen3.5-4B 在 v0.65.2 同一版八个双消息问答中，七次把依据写成直接回复，一次空返回。整体改写候选八次均写成直接回复，后一句均无建议。用旧版纯评论请求回放两套模型，保留原提示、只校验完整分句的候选分别仍为 3/4 找回、1/4 误送和 1/4 找回、0/4 误送。
+- `blocked`　这些是开发用例。是否受示例影响还需独立对照，不能等同真实提供商表现。
+
 ## 2026-12-26 交付前离线验收
 
 - `structure regression`　OB-AI-033/036/038。固定回放首版通过，带本机模型的页在首条试句失败。定位到切换录制的下拉框与嵌入权重同名。新增冲突断言先失败，改名后 `context-timeline --local` 核验 192 个输入、336 个视图、1008 个分数。13 个与独立计算相差 0.00001，双阈值选择全部相同。自拟页含本机权重，不公开。

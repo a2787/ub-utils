@@ -2,6 +2,14 @@
 
 OB-AI-033 · 2026-12-26。语境实验维护者在入口、文件或验收变动时更新。上限 8 KiB，旧交付记录归入维护索引。
 
+[下载首版（约 1.3 MB）](https://github.com/a2787/ub-utils/releases/download/v0.65.2/OmniBlock-Lab-v0.65.2.zip) · [工具源码 eb9da47](https://github.com/a2787/ub-utils/tree/eb9da476efe3ad9b0dbca8fad545419ff6d15719/scripts/context-lab) · [脚本另见安装说明](../../README.md)
+
+文件大小 1336281 字节。将下载文件的 SHA-256 与下列完整值核对，Windows 可运行 `Get-FileHash -Algorithm SHA256 .\OmniBlock-Lab-v0.65.2.zip`。它对应下列工具源码提交，和同名脚本标签的提交不同。复现首版时，请用完整仓库的一份新检出，先运行 `git switch --detach eb9da476efe3ad9b0dbca8fad545419ff6d15719` 再按下文构建。
+
+```text
+e0d95500ebe1dd0450e526da47985c5e7c32c5b60f8763c455ef726633957fa1
+```
+
 ## 先用一分钟试试
 
 将文件全部解压到同一新目录，用桌面浏览器打开 `index.html`。无需启动服务、安装脚本、注册、购买模型或填写密钥。首页只用 CSS 切换合影、告别和停电三个场景。先对“你可真会挑时候”作出自己的判断，再换场景。

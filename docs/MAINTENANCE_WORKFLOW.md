@@ -69,9 +69,8 @@ README 段落、源码和测试。执行 `git status --short`，把已有脏改�
 
 活动文档使用 UTF-8 字节预算：`AGENTS.md` 16 KiB、知识树 12 KiB、流程 24 KiB、当前状态 24 KiB、
 根维护入口 16 KiB、根 changelog 24 KiB、单版本条目 24 KiB、README 20 KiB、`docs/usage/PLATFORMS.md` 17 KiB、`docs/usage/AI-AND-SYNC.md` 16 KiB。`node test/docs-check.cjs`
-负责自动检查这些边界和入口一致性。语境实验的 [README](../scripts/context-lab/README.md) 16 KiB，
-[PROTOCOL](../scripts/context-lab/PROTOCOL.md) 8 KiB，[REPRESENTATION](../scripts/context-lab/REPRESENTATION.md) 12 KiB，[BLIND](../scripts/context-lab/BLIND.md) 8 KiB，
-[DANMAKU](../scripts/context-lab/DANMAKU.md) 与 [TARGET](../scripts/context-lab/TARGET.md) 各 12 KiB，[STUDIO](../scripts/context-lab/STUDIO.md) 8 KiB，[READING](../scripts/context-lab/READING.md)、[PRAGMATICS](../scripts/context-lab/PRAGMATICS.md)、[TIMELINE](../scripts/context-lab/TIMELINE.md)、[ECHO](../scripts/context-lab/ECHO.md) 各 12 KiB，[KIT](../scripts/context-lab/KIT.md) 8 KiB。
+负责自动检查这些边界和入口一致性。[语境实验](../scripts/context-lab/README.md)目录内，README 16 KiB。PROTOCOL、BLIND、STUDIO 和 KIT 各 8 KiB。
+REPRESENTATION、DANMAKU、TARGET、READING、PRAGMATICS、TIMELINE、ECHO、[CONTRACT](../scripts/context-lab/CONTRACT.md) 各 12 KiB。路径见知识树。
 候选 SHA-256 按 userscript 的 UTF-8 内容计算，仅将 CRLF 转成 LF。单独的 CR、尾空格和文件末尾换行都保留。
 这是跨平台源码比较规则。真实浏览器、下载或工作区的原始文件哈希须注明来源和行尾，历史原值不改。
 活动计划、架构正文各 24 KiB，单篇 ADR 12 KiB。旧验收与交付证据按[历史索引](maintenance/HISTORY_INDEX.md)追溯，保留未达标结论和原范围。
@@ -113,7 +112,7 @@ git diff --check
 | AI 确认与本页撤销 | `node test/ai-context.cjs` 包含 `test/ai-scoped-undo.cjs` 的分段、各入口和跨分 P 回放，混合确认、UID 补充前后与迟到结果另见 `node test/ai-screening.cjs`。核对临时记录既不改变全局历史，也不会自动写入正反馈和样本 |
 | AI 判断、生命周期及同步 | `node test/maintenance-check.cjs --local-only`，其中 `ai-auto-gate` 包含 `ai-lifecycle`。真实模型、设备或服务另行验收 |
 | 中文语境实验 | `node scripts/context-lab/check.cjs`，无模型与网络依赖。变更模型、题库或方法先在对应预设锁定，再按实验 README 另存新记录。弹幕推断和联合编码另跑 DANMAKU 中的 Python 测试。对象定位另按 TARGET 验证选段、重排及独立判断。不能调好留出题再声称独立验收 |
-| 语境回放、实验提示、盲读及本机分类 | `node test/ai-context.cjs` 含双消息录制与离线页面。分类训练变更加 `python -B -X utf8 scripts/context-lab/fit-test.py`。单独交付时用对应 `node test/context-*.cjs <文件>` 核对内容、操作与网络隔离。工具包按 KIT 的 Node 和 Python 命令比对目录、ZIP、回下载和八页，盲读只用合成回执，不公开私有试句、真人回执和权重 |
+| 语境回放、实验提示、盲读及本机分类 | `node test/ai-context.cjs` 含双消息录制与离线页面。涉及复核提示时按 CONTRACT 逐项比较，旧请求与未采用的问法单独复查。分类训练变更加 `python -B -X utf8 scripts/context-lab/fit-test.py`。单独交付时用对应 `node test/context-*.cjs <文件>` 核对内容、操作与网络隔离。工具包按 KIT 的 Node 和 Python 命令比对目录、ZIP、回下载和八页，盲读只用合成回执，不公开私有试句、真人回执和权重 |
 | 离线对象定位工具 | `node test/context-studio.cjs` 覆盖回放和隔离编辑。按 STUDIO 核实真实模型、关闭、取消、PID、端口及页面请求，合成录制与用户试写严格分开 |
 | 反话与批评 | 按 PRAGMATICS 冻结问题，核对换序、独立校准、遮盖、错配和两种本机试写。不得用留出分布纠偏或混算视图 |
 | 弹幕时间线与离线包 | 按 TIMELINE 核对换序、缺失与拒选。按 KIT 校验清单、摘要、离线导航及盲读独立性。公开包不带命令、权重和私人输入 |

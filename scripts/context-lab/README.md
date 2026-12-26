@@ -175,10 +175,4 @@ node scripts/context-lab/portable.cjs assets heads.json local.html
 
 ## 用户脚本审核链
 
-`node scripts/context-lab/product.cjs record local-product.json` 在隔离的合成页面捕获真实的两条 messages，改用上下文 4096、输出上限 512 的本机模型。
-`replay` 代替 `record` 可不加载权重逐条核对提示摘要、面板与名单状态。前两条是开发对照，后六条取自 024 中最前面的六条有直接上文、非待定的普通评论。它们不是新留出。
-[3.5-4B](runs/4b-product.json) 找回 3/4、误送 1/4、延期 3 条，共 284 秒、9350 tokens。
-[3-4B-Instruct](runs/instruct-product.json) 分别为 1/4、0/4、7 条、253 秒、9123 tokens。
-前者把塑料袋收纳的闲聊送审，理由却说没有恶意。后者几乎都延期。两套首条分别 61、72 秒，超过脚本单次 60 秒限制。
-离线录制单条允许 300 秒，使用相同双消息，记录完成后才回放。开发中两句转述对照也曾被同时送审。
-脚本实际使用自选提供商，批量和生成配置不同，不能据此推断日常精度或延迟。
+[用户脚本双消息回放](CONTRACT.md)核对实际发出的请求、合成模型返回、异常、错送、漏审与成本。下载用[离线工具包](KIT.md)，其中没有 API 或个人资料。

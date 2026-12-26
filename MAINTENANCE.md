@@ -19,7 +19,7 @@ README、测试、平台探针和历史记录只按任务读取；不要默认�
 
 - 当前版本、发布事实和证据：见 [docs/maintenance/CURRENT.md](docs/maintenance/CURRENT.md)。
 - 公开版本与本地候选说明见 [版本索引](docs/changelog/INDEX.md)。
-- 语境研究按[实验入口](scripts/context-lab/README.md)选题。区分复读和分歧见[异议对照](scripts/context-lab/ECHO.md)，离线页面的生成和验收见[工具包](scripts/context-lab/KIT.md)。
+- 语境研究按[实验入口](scripts/context-lab/README.md)选题。脚本请求与证据见[复核对照](scripts/context-lab/CONTRACT.md)。区分复读和分歧见[异议对照](scripts/context-lab/ECHO.md)，离线页面的生成和验收见[工具包](scripts/context-lab/KIT.md)。
 - [维护历史](docs/maintenance/HISTORY_INDEX.md)按需查阅，包括[前两版语境复核](docs/maintenance/plans/2026-12-26-first-reviews.md)、[弹幕与阅读](docs/maintenance/plans/2026-12-26-reading-validation.md)、[反话和复读](docs/maintenance/plans/2026-12-26-tone-closure.md)及[11 月的安装和验证](docs/maintenance/plans/2026-12-26-november-validation.md)。
 - 历史变更索引：见 [docs/changelog/INDEX.md](docs/changelog/INDEX.md)。
 

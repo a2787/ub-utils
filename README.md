@@ -7,6 +7,9 @@
 
 ### 先试试语境能改变什么
 
+**[下载语境实验室（ZIP，约 1.3 MB）](https://github.com/a2787/ub-utils/releases/download/v0.65.2/OmniBlock-Lab-v0.65.2.zip)**。解压后打开 `index.html`，不用安装或填写 Key。把“你可真会挑时候”放进三个场景，看看自己的读法在哪一步变了。想独立盲读，先选一卷再看其他题。[八个练习与文件核验](scripts/context-lab/KIT.md)
+
+- **哪句话是在反讽？** [反话和批评](scripts/context-lab/PRAGMATICS.md)把两句夸奖放到两段事实里，试着区分追问失约和嘲笑困境。[弹幕时间线](scripts/context-lab/TIMELINE.md)能换走关键一幕，看模型会不会认错目标。[复读与异议](scripts/context-lab/ECHO.md)保留那些差一点被合并的不同意见。
 - **这句话在说谁？** [弹幕实验](scripts/context-lab/DANMAKU.md)把嘲讽面具的弹幕放到真人旁边。[同句三境试验台](scripts/context-lab/STUDIO.md)能查看模型选了哪句背景，也允许你亲自改选，比较换序和选错对象的后果。
 - **这次想看什么？** [先看哪几条](scripts/context-lab/READING.md)用同一组发言试两种阅读目的。比如看抛接球，想学手法，还是想一起竞猜？选几条「想多看」「想少看」就能重新排序，所有发言都能找回。
 - **先独立判断。** [下载盲读页](https://github.com/a2787/ub-utils/releases/download/v0.65.0/OmniBlock-Blind-v0.65.0.html)或[下载 560 格语境回放](https://github.com/a2787/ub-utils/releases/download/v0.65.0/OmniBlock-Context-v0.65.0.html)。两页有重合，建议先盲读再揭晓。

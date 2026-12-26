@@ -35,6 +35,7 @@
 | [plans/2026-12-26-first-reviews.md](plans/2026-12-26-first-reviews.md) | 0.65.0 与 0.65.1 桌面交付和验收原文 | 追溯人工复核、临时反馈、首轮升级和撤销 |
 | [plans/2026-12-26-tone-closure.md](plans/2026-12-26-tone-closure.md) | OB-AI-032 与 039 的合成反话与复读 | 同人换事及保留异议的验收和失败条件 |
 | [plans/2026-12-26-timeline-closure.md](plans/2026-12-26-timeline-closure.md) | OB-AI-036 至 038 的时间线与试写 | 复查错选、缺段与三次换序 |
+| [plans/2026-12-26-kit-closure.md](plans/2026-12-26-kit-closure.md) | OB-AI-033 与 OB-REL-005 | 0.65.2 和独立离线包 |
 | [plans/2026-12-26-november-validation.md](plans/2026-12-26-november-validation.md) | 2026-11-18 至 11-23 三节桌面记录 | 追溯 0.63.3、0.63.4、0.64.0 的存储限制、初次提示、旧页面与安装观察 |
 | [LEGACY-HISTORY.md](LEGACY-HISTORY.md) | 文档重组前的完整维护与交接记录，保持原顺序和原文字 | 只读历史；不追加当前状态，不作为当前规则来源 |
 

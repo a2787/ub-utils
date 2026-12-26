@@ -32,7 +32,7 @@ proposed → approved → in_progress → verified
 2026-12-26 的本地修复和交付见 [0.64.1 计划](plans/2026-12-26-plan-closure.md)、[语境与盲读](plans/2026-12-26-context-closure.md)、[对象定位与阅读](plans/2026-12-26-reading-closure.md)。
 [当前状态](CURRENT.md)保留 OB-MAINT-007 至 009 的单一源码、等价收束与异步测试结论，
 OB-REL-003/004 与 OB-UI-006 的交付、OB-AI-028 的回放和 OB-AI-034/035 的引文修复。
-[反话和复读](plans/2026-12-26-tone-closure.md)归档 OB-AI-032、039。[时间线与试写](plans/2026-12-26-timeline-closure.md)归档 036 至 038。真人盲读与实验包仍单列。
+[反话和复读](plans/2026-12-26-tone-closure.md)归档 OB-AI-032、039。[时间线与试写](plans/2026-12-26-timeline-closure.md)归档 036 至 038。[实验包](plans/2026-12-26-kit-closure.md)归档 OB-AI-033、OB-REL-005。真人盲读仍单列。
 
 ## 下一阶段建议（2026-12-26）
 
@@ -92,6 +92,21 @@ OB-REL-003/004 与 OB-UI-006 的交付、OB-AI-028 的回放和 OB-AI-034/035 �
 - updated: 2026-12-26
 - supersedes: none
 
+### OB-AI-043 — 分开示范弹幕与直接回复
+
+- status: in_progress
+- priority: P1
+- scope: 040 两版对同一合成弹幕都把先前弹幕填成了直接父文。仅在整批都是弹幕且没有直接回复时使用相符的示例和归属问题。对照旧问法、失败候选和同一套证据校验。混合批次保持条目独立。回退至 040 纯校验候选。
+- non-goals: 不扩大请求、采集、权限和用户字段，不检索、不自动处罚。不按例句、关键词或语言风格分类，不修改常规分析或模型配置。
+- dependencies: none
+- acceptance: required
+  - [ ] 先复现照抄回复关系的错误。纯评论双消息保持，混合批与无上文、纯弹幕、纯转述、劝阻、号召和短句有单独断言。相同输入和调用预算分开比较诊断题与新题。
+  - [ ] 仅在独立题达到预设时采用专用问法。未过时记录失败并保留保守校验。任何结果只供人核对。
+- evidence: `structure regression`　4B 旧版在八对合成弹幕上没有送审后一条，七对模型返回中出现了不存在的直接回复关系。见[维护状态](CURRENT.md)。
+- next: 隔离开发后预设、固定新题、比较双消息回放和请求成本，未判断前不改安装版。
+- updated: 2026-12-26
+- supersedes: none
+
 ### OB-AI-040 — 保留表态的上下文，防止张冠李戴
 
 - status: in_progress
@@ -122,36 +137,6 @@ OB-REL-003/004 与 OB-UI-006 的交付、OB-AI-028 的回放和 OB-AI-034/035 �
 - evidence: `structure regression` [216 条弹幕](../../scripts/context-lab/DANMAKU.md)及逐项录制已回读。新增方法均未达到预设。直接回复见 025 分项，本轮弹幕只使用文字说明和邻近线索。
 - evidence: `blocked` 未收到自愿盲读答卷。未联系真实读者，不估计真人共识或个人偏好。
 - next: 如有自愿答卷，再核题集、卷号、阅读独立性与用途，分开统计两问。对象和句长另见[同句三境](../../scripts/context-lab/TARGET.md)。
-- updated: 2026-12-26
-- supersedes: none
-
-### OB-AI-033 — 把独立工具整理成可离线打开的一套体验
-
-- status: in_progress
-- priority: P1
-- scope: 统一离线工具的入口，允许直接打开固定对照与分卷盲读。盲读文件独立，不带答案。为本机另备一个包含已有自拟工具入口的导航，不分发权重。只用固定合成数据，无远程依赖。回退可分别打开各页。
-- non-goals: 不建站、不改域名和远端配置、不引入跟踪、不发布本机包或改动旧标签。实验包不安装用户脚本，不参与日常浏览。
-- dependencies: none
-- acceptance: required
-  - [ ] 一条命令生成独立离线包。入口说明读法和限制，支持小屏与键盘，校验文件清单、断网打开、无外连和盲读分离。
-  - [ ] 只交付无账号、无权重、无个人输入的公共包。验证前后内容与源文件一致。自拟模型入口、固定回放和安装版清楚区分。
-- evidence: `structure regression`　两种入口各 15 种宽度、打包回归和本机模型对照见 [CURRENT](CURRENT.md)。
-- next: 从 038 封存提交构建，交叉检查 Node 与 Python、两种换行、离线页面与回下载。
-- updated: 2026-12-26
-- supersedes: none
-
-### OB-REL-005 — v0.65.2 修复与独立语境实验包
-
-- status: in_progress
-- priority: P1
-- scope: 对六平台共用脚本交付 OB-AI-034/035，核对 master、同名版本标签、Release、更新地址及 CI。另对 OB-AI-032/033 完成的固定合成实验独立验收，首发只读离线 ZIP，标明其独立源码提交和文件摘要。两部分可分开交付。回退脚本见版本条目，实验包不用安装。
-- non-goals: 不补写已有旧版本，不覆盖标签、附件或发布说明。不同步专用浏览器，不访问逐站页面，不发布本机权重、命令或运行记录中的个人信息。
-- dependencies: OB-AI-033
-- acceptance: required
-  - [x] 隔离升级和维护矩阵通过，脚本与发布说明、同名标签及两处下载内容一致，回写 CI 与限制。
-  - [ ] 实验包由另行标明的已提交源码生成。列明来源，在无网络下核对页面，首次上传后回下载比对全部字节。
-- evidence: `structure regression`　隔离环境首装和四条升级见 [CURRENT](CURRENT.md)。
-- next: 脚本交付已核对。待 033 单独验收工具，再交付公开实验包。
 - updated: 2026-12-26
 - supersedes: none
 
