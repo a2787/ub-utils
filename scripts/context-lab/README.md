@@ -7,6 +7,7 @@
 - [单文件回放](https://github.com/a2787/ub-utils/releases/download/v0.65.0/OmniBlock-Context-v0.65.0.html)在本地用浏览器打开。前两套固定原句换背景，第三套也能换原话，共 560 格。模型每次只看一格。
 - [盲读页](BLIND.md)先独立答一卷，分开问“要复核吗”和“自己想看吗”。答卷不入库。
 - [弹幕实验](DANMAKU.md)切换场景、原话和邻句。[同句三境](TARGET.md)对照[本机试验台](STUDIO.md)，看模型选了哪条证据，自己也能换。
+- [反话还是为难人](PRAGMATICS.md)检验批评具体做法与嘲笑别人的区别，比对相同原话和相同场景。
 - [先看哪几条](READING.md)在同一组弹幕、评论或帖子里换阅读目的，举例纠偏。只改变次序。
 - 自拟试句用下方 BGE 单页或命令行 `try`，只用虚构文字，留意命令历史。
 - 研究从 [018 至 024](PROTOCOL.md)和[分类实验](REPRESENTATION.md)开始。用户脚本单独使用自选服务作人工复核，见 [ADR-0005](../../docs/decisions/0005-context-review.md)。

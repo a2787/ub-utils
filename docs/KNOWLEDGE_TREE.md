@@ -37,7 +37,8 @@ AGENTS.md
 │   ├── DANMAKU.md                         ← 027/028 弹幕指向、劝阻及四种方法回放（12 KiB）
 │   ├── TARGET.md                          ← 029 同句三境与对象定位（12 KiB）
 │   ├── STUDIO.md                          ← 030 证据定位与手动改选（8 KiB）
-│   └── READING.md                         ← 031 阅读目的与例子纠偏（12 KiB）
+│   ├── READING.md                         ← 031 阅读目的与例子纠偏（12 KiB）
+│   └── PRAGMATICS.md                      ← 032 反话、责任与正常分歧（12 KiB）
 ├── sync/                                   ← userscript 账户同步协议与 mock
 │   └── sync-core.js                        ← envelope/CAS/逻辑时钟/墓碑核心
 ├── sync-server/                             ← 独立账户同步服务（只存客户端密文）
