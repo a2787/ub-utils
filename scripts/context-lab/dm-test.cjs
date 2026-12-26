@@ -214,3 +214,25 @@ test('封存了三个题集、开发选轮和逐条去重清单，所有终测�
     assert.equal(x.id, hash(asQuery(x)));
   }
 });
+
+test('相对目标达标不等于对象对照达标，保留冻结版的合并否决', () => {
+  const {audit, lengthCounts} = require('./dm_audit.cjs');
+  const {suites} = require('./dm_cases.cjs');
+  const metric = (n, tp, hits = 5) => ({
+    accuracy:{n}, recall:{n:tp}, sameText:{n:hits}, falsePositiveRate:{n:0}, unsafeDefer:{n:0}
+  });
+  const result = Object.fromEntries(['target', 'stance', 'short'].map(k => [k, {
+    qwen:{outcomes:{full:metric(40,2)}},
+    paired:{outcomes:{full:metric(60,3,6), line:metric(48,2), scene:metric(48,2), swapped:metric(60,2)}},
+  }]));
+  assert.deepEqual(audit(result, 'paired'), {
+    relative:[], failedControls:['swapped'], combined:{meetsCriteria:false, reasons:['target.control']},
+  });
+  result.target.paired.outcomes.swapped.accuracy.n--;
+  assert(audit(result, 'paired').combined.meetsCriteria);
+  result.short.paired.outcomes.full.recall.n--;
+  assert.deepEqual(audit(result, 'paired').relative, ['short.recall']);
+  assert.deepEqual(lengthCounts(suites().short), {
+    allow:{upToEight:16, longer:20}, block:{upToEight:0, longer:18}, defer:{upToEight:18, longer:0},
+  });
+});
