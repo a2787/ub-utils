@@ -38,6 +38,8 @@
 | [plans/2026-12-26-kit-closure.md](plans/2026-12-26-kit-closure.md) | OB-AI-033 与 OB-REL-005 | 0.65.2 和独立离线包 |
 | [plans/2026-12-26-event-validation.md](plans/2026-12-26-event-validation.md) | 032、036 至 039 的验证 | 反话、时间线、复读与异议 |
 | [plans/2026-12-26-november-validation.md](plans/2026-12-26-november-validation.md) | 2026-11-18 至 11-23 三节桌面记录 | 追溯 0.63.3、0.63.4、0.64.0 的存储限制、初次提示、旧页面与安装观察 |
+| [plans/2026-12-26-pair-closure.md](plans/2026-12-26-pair-closure.md) | OB-AI-040、043 | 两位弹幕作者与分句归属 |
+| [plans/2026-12-27-context-delivery.md](plans/2026-12-27-context-delivery.md) | 0.65.2、0.65.3 交付及 OB-AI-041 旧计划 | 复核引文、弹幕归属、离线实验室与独立评测前的验收条件 |
 | [LEGACY-HISTORY.md](LEGACY-HISTORY.md) | 文档重组前的完整维护与交接记录，保持原顺序和原文字 | 只读历史；不追加当前状态，不作为当前规则来源 |
 
 本次重组没有删除历史内容，只把它移出每轮必读路径。归档文件约 229 KB，故明确标为不可编辑历史资产，

@@ -69,7 +69,8 @@ AGENTS.md
 │   │   ├── 2026-12-26-timeline-closure.md  ← 时间线与本机试写
 │   │   ├── 2026-12-26-kit-closure.md       ← 离线包交付
 │   │   ├── 2026-12-26-pair-closure.md      ← 040、043 分句与弹幕归属
-│   │   └── 2026-12-26-event-validation.md  ← 032、036 至 039 验收
+│   │   ├── 2026-12-26-event-validation.md  ← 032、036 至 039 验收
+│   │   └── 2026-12-27-context-delivery.md  ← 0.65.2、0.65.3 和 041
 │   └── docs/maintenance/LEGACY-HISTORY.md ← 重组前只读完整历史
 ├── README.md                              ← 安装用户行为摘要与当前限制
 │   ├── docs/usage/PLATFORMS.md            ← 分平台实现细节、限制与验证状态
