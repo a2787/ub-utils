@@ -11,6 +11,8 @@
 
 ## 2026-12-26 分开核算两位弹幕作者
 
+- `structure regression`　[eca8270](https://github.com/a2787/ub-utils/commit/eca8270f14b2b2b929b4e0d96c56fbff1eecdd5c) 的 `node scripts/context-lab/check.cjs` 215 项和 `node test/ai-context.cjs` 通过，独立 16 对按既定方法核读，先固定 [输入摘要](../../scripts/context-lab/product_seal.cjs)，尚未对新题运行推理。
+
 - `structure regression`　OB-AI-043。两套 4B、五种问法、每种八个双人请求，共 80 次本机生成。同样的 user 消息、不同 system，逐人核对省略、主动暂缓、拦回、送审、超时与证据归属。单改格式虽消除虚构直接回复，两款仍未找回后一句。加入归属对照示例后分别找回 3/4、2/4，未多送任何人。第一条无需声明独立的校验漏洞先复现，三处反例已在隔离候选修正。同一组录制前后结果一致。核对 6000 与 6001 毫秒、改变顺序与修订。七组统计和封存反例通过。[预设和回放](../../scripts/context-lab/CONTRACT.md)
 - `blocked`　尚未在新材料上检验，模型仍会解释与结论相反。未更改安装脚本。逐站、真人与自选服务的效果未核。
 - `structure regression`　实验包文档与入口 `047071f` [CI](https://github.com/a2787/ub-utils/actions/runs/51949525699) 已通过。
