@@ -4,10 +4,15 @@
 
 ## 当前版本
 
-- 桌面 Tampermonkey 候选 v0.65.4，构建 `0.65.4-bound-endpoint`。公开版 [v0.65.3](https://github.com/a2787/ub-utils/releases/tag/v0.65.3) 须暂停 AI。
-- 最近验证的源码快照：`783fb5d57e40689d456d820071ffb28ad693828f`（已提交版本 v0.65.3）
+- 桌面 Tampermonkey 已发布 [v0.65.4](https://github.com/a2787/ub-utils/releases/tag/v0.65.4)，构建 `0.65.4-bound-endpoint`。
+- 最近验证的源码快照：`4b50bd1e895e43bd1c1950738dc235ddd92193cc`（已提交版本 v0.65.4）
 - 当前候选源码 SHA-256：`35dee8069f50941e978b05388ab0b431d0aae2bdd53035b20916be35fb82cba8`（UTF-8，CRLF 转 LF，保留末尾换行）
 - [本版行为与回退](../changelog/v0.65.4.md) · [计划](PLAN.md) · [决策](../decisions/0005-context-review.md) · [语境实验](../../scripts/context-lab/README.md)
+
+## 2026-12-26 v0.65.4 交付
+
+- `structure regression`　预检与 37 组发布回归通过。GitHub master、附注标签和 Release 目标交付时均为 `4b50bd1`，正文一致。tag 与 master 两条 raw 首次核对通过，再取均为 HTTP 200，1249392 字节，版本、构建和 LF 全文与本地一致。[脚本 CI](https://github.com/a2787/ub-utils/actions/runs/51969740289)通过。后续交接不改标签。
+- `blocked`　日常使用者是否收到更新未知。v0.65.3 或更早版本须暂停 AI，更新、刷新并核对地址后再输入一次本机 Key。
 
 ## 2026-12-26 本机 Key 和请求地址
 

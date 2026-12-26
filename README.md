@@ -3,7 +3,7 @@
 用一份本地名单，在 **B站、微博、知乎、百度贴吧、X（Twitter）和抖音** 隐藏指定用户的内容。
 仅限已适配的页面和条目，不含小红书。Tampermonkey 中的脚本名为「本地内容过滤增强」，菜单为「OmniBlock 设置」。
 
-当前公开版本为 v0.65.3。[获取用户脚本](https://raw.githubusercontent.com/a2787/ub-utils/v0.65.3/omniblock.user.js) · [更新说明](docs/changelog/v0.65.3.md) · 逐站实测暂缓。
+当前公开版本为 v0.65.4。[获取用户脚本](https://raw.githubusercontent.com/a2787/ub-utils/v0.65.4/omniblock.user.js) · [更新说明](docs/changelog/v0.65.4.md) · 逐站实测暂缓。
 
 **给已使用 AI 的人**　v0.65.3 及更早版本请先停用自动分析，暂缓调用和测试连接。升级到 [v0.65.4 或更新版本](docs/changelog/v0.65.4.md)并刷新已打开的页面。核对完整地址后，点「设置/更换本机 Key」重新输入一次。不用 AI 无需填写。
 

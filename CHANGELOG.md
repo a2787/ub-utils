@@ -2,10 +2,10 @@
 
 本文件只保留当前版本摘要和稳定入口；完整版本条目见 [docs/changelog/INDEX.md](docs/changelog/INDEX.md)。
 
-## v0.65.4 - 本机 Key 与地址 - 2026-12-26（候选）
+## v0.65.4 - 本机 Key 与地址 - 2026-12-26（已公开发布）
 
 AI Key 只用于保存时核对的完整地址。换址、重试、旧格式和本机核查分别检查。请刷新旧页面，核对地址并重新输入一次。
-[升级与回退](docs/changelog/v0.65.4.md) · [验证范围](docs/maintenance/CURRENT.md)
+[GitHub Release](https://github.com/a2787/ub-utils/releases/tag/v0.65.4) · [升级与回退](docs/changelog/v0.65.4.md) · [验证范围](docs/maintenance/CURRENT.md)
 
 ## v0.65.3 - 弹幕指向与完整引文 - 2026-12-26（已公开发布）
 
