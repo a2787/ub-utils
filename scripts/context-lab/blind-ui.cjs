@@ -232,7 +232,7 @@ function render(deck) {
 <title>语境盲读 · OmniBlock</title><style>${css}</style></head>
 <body><main><header><small>OMNIBLOCK　／　离线合成题</small>
 <h1>语境盲读</h1>
-<p>和另一位读者约好同一卷，各自独立作答。每题读完上下文，再分别考虑讨论规范和自己的意愿。</p>
+<p><strong>一人只选一卷，先答再看回放。</strong>部分题与其他卷或回放有关联。提前看过就无法作为初次盲读。两人比较时请约好同一卷，独立作答。</p>
 <p>换卷或换题会保留本页进度。刷新或关闭会清空作答，请先导出要保留的卷。</p></header>
 <noscript>请启用 JavaScript 后离线作答。</noscript>
 <label>选择试卷　<select id="form" autocomplete="off"><option value="">请选择卷号</option>
@@ -258,7 +258,7 @@ ${group('preference', '二、在当前作品里，你还愿意看到这一条吗
 </article>
 <section><button id="export">导出本卷 JSON</button>
 <p>可只答部分题。导出涵盖本卷所有题型，略过整题未答的条目。只答一问时需补答或清除该题。</p>
-<p>全程离线。文件只含格式版本、题集标识、卷号、匿名题键和两项选择，无正文、身份或时间。</p></section>
+<p>文件只含格式版本、题集标识、卷号、题键和两项选择。题键可以对照公开题库，答卷可能透露个人偏好。请留在本机，未经同意不要分享。</p></section>
 </div></main><script>${script}</script></body></html>`;
 }
 

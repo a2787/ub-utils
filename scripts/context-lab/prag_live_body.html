@@ -1,0 +1,54 @@
+<header>
+  <div class="mark" aria-hidden="true"><svg viewBox="0 0 40 40" width="40" height="40"><rect width="40" height="40" rx="12" fill="#143d36"/><path d="M10 11h20v13H20l-6 5v-5h-4z" fill="none" stroke="#fbebcd" stroke-width="2" stroke-linejoin="round"/><path d="M16 16v3m7-3v3" stroke="#b8ea6f" stroke-width="3" stroke-linecap="round"/></svg></div>
+  <div class="brand">OmniBlock <span>语境实验室</span></div>
+  <div class="badge"><span></span> <b id="edition"></b> · 本机试写</div>
+</header>
+<main autocomplete="off" spellcheck="false" translate="no">
+  <section class="intro">
+    <p class="kicker">试验台　/　反话</p>
+    <h1>同一句夸奖，换个场景呢？</h1>
+    <p>写一句听起来像夸奖的弹幕。只改一处事实，看模型会不会换一种读法。</p>
+  </section>
+  <section class="sheet" id="edit" aria-label="编辑弹幕和两段背景">
+    <div class="bar">
+      <label for="utterance">同一句弹幕</label>
+      <button id="sample">换一组例子</button>
+      <button id="clear">清空</button>
+    </div>
+    <input id="utterance" aria-label="同一句弹幕" placeholder="例如，您可真守时啊" autocomplete="off" aria-describedby="limits">
+    <div class="sides">
+      <div>
+        <label for="first"><span>甲</span> 第一种场景</label>
+        <textarea id="first" rows="3" placeholder="想想他说了什么、做了什么。" autocomplete="off" aria-describedby="limits"></textarea>
+      </div>
+      <button id="swap" aria-label="交换两个场景" title="交换两个场景">⇄</button>
+      <div>
+        <label for="second"><span>乙</span> 改掉一个细节</label>
+        <textarea id="second" rows="3" placeholder="如果他换个做法，或无法选择呢？" autocomplete="off" aria-describedby="limits"></textarea>
+      </div>
+    </div>
+    <p id="limits">弹幕最多 80 字符。每个场景写 1 至 3 条事实，每条最多 95 字符，用句号或换行分隔。</p>
+    <div class="action">
+      <button class="primary" id="run">在本机分别读一遍 →</button>
+      <button id="cancel" hidden>停止</button>
+      <div class="progress"><p id="status" role="status" aria-live="polite"></p><progress id="meter" value="0" max="12" aria-label="本机计算进度" hidden></progress></div>
+    </div>
+  </section>
+  <section id="read" hidden aria-labelledby="insight" tabindex="-1">
+    <div class="summary"><h2 id="insight"></h2><p id="caution"></p></div>
+    <div id="results"></div>
+    <details id="orders"><summary>换序和校准改变了哪些读法？</summary>
+      <p>同一份输入，四种解释轮流排第一。每次都把字母还原成对应的读法。四次的平均分给出初选，再减去本模型在另外 12 条开发材料上的平均分，得到校准读法。最高分并列时按依据不足处理。</p>
+      <div id="traces"></div>
+    </details>
+  </section>
+  <details id="guide"><summary>看哪里能分清反话和起哄？</summary>
+    <dl>
+      <dt>真心称赞</dt><dd>按字面读。这件事值得夸吗？</dd>
+      <dt>反话批评</dt><dd>当事人可以选择另一种做法吗？留意承诺和实际后果。</dd>
+      <dt>借机取笑</dt><dd>是在拿别人的难处找乐子吗？当事人已经说过别这样吗？</dd>
+      <dt>依据不足</dt><dd>缺了哪条事实？如果两种解释都讲得通，先等一等。</dd>
+    </dl>
+  </details>
+  <footer><b>只在本机。</b> 请用自编材料，不写个人信息。点运行后，程序会启动临时模型，分开读取原句、甲和乙，结束后退出。改写会停止计算。关闭窗口就能结束试验。工具不保存输入，不发往站点，也不改名单。</footer>
+</main>

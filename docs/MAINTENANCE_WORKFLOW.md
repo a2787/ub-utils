@@ -113,9 +113,9 @@ git diff --check
 | AI 确认与本页撤销 | `node test/ai-context.cjs` 包含 `test/ai-scoped-undo.cjs` 的分段、各入口和跨分 P 回放，混合确认、UID 补充前后与迟到结果另见 `node test/ai-screening.cjs`。核对临时记录既不改变全局历史，也不会自动写入正反馈和样本 |
 | AI 判断、生命周期及同步 | `node test/maintenance-check.cjs --local-only`，其中 `ai-auto-gate` 包含 `ai-lifecycle`。真实模型、设备或服务另行验收 |
 | 中文语境实验 | `node scripts/context-lab/check.cjs`，无模型与网络依赖。变更模型、题库或方法先在对应预设锁定，再按实验 README 另存新记录。弹幕推断和联合编码另跑 DANMAKU 中的 Python 测试。对象定位另按 TARGET 验证选段、重排及独立判断。不能调好留出题再声称独立验收 |
-| 语境回放、实验提示、盲读及本机分类 | `node test/ai-context.cjs` 含本机录制和离线页面。改动分类训练时加 `python -B -X utf8 scripts/context-lab/fit-test.py`。发布附件前用 `node test/context-replay.cjs <回放文件>`、`node test/context-blind.cjs <盲读文件>` 核实字节、控件、无网络和盲读导出。弹幕实验另用 `node test/context-danmaku.cjs <弹幕回放文件>` 逐条核对四种方法与筛选，测试保持离线。只用合成回执，不公开私有试句、真人回执和权重 |
+| 语境回放、实验提示、盲读及本机分类 | `node test/ai-context.cjs` 含双消息录制与离线页面。分类训练变更加 `python -B -X utf8 scripts/context-lab/fit-test.py`。单独交付时用对应 `node test/context-*.cjs <文件>` 核对内容、操作与网络隔离。工具包按 KIT 的 Node 和 Python 命令比对目录、ZIP、回下载和八页，盲读只用合成回执，不公开私有试句、真人回执和权重 |
 | 离线对象定位工具 | `node test/context-studio.cjs` 覆盖回放和隔离编辑。按 STUDIO 核实真实模型、关闭、取消、PID、端口及页面请求，合成录制与用户试写严格分开 |
-| 反话与批评 | 按 PRAGMATICS 冻结题目和判据，核对换序、独立校准、遮盖与错配。不得用留出分布纠偏或混算视图 |
+| 反话与批评 | 按 PRAGMATICS 冻结问题，核对换序、独立校准、遮盖、错配和两种本机试写。不得用留出分布纠偏或混算视图 |
 | 弹幕时间线与离线包 | 按 TIMELINE 核对换序、缺失与拒选。按 KIT 校验清单、摘要、离线导航及盲读独立性。公开包不带命令、权重和私人输入 |
 | 个人阅读排序 | 按 READING 核对合成题、固定页、浏览器和本机模型。举例后只计剩余发言。按 ECHO 测配对、缺项和异议，另验 Python 录制器。不得用于处罚 |
 | 维护与发布工具 | `node test/maintenance-gates.cjs`、`node test/release-verification.cjs`，两者用模拟进程验证分支与退出码 |

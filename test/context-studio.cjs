@@ -368,7 +368,7 @@ async function released({pid,port}) {
     });
   }
 }
-module.exports={suite,examine,editor,live,released};
+module.exports={suite,examine,editor,live,released,observe,gate,within,fit};
 if(require.main===module) (async()=>{
   const args=process.argv.slice(2);
   assert(args.length===0 || args.length===1 && /\.html$/i.test(args[0]) ||

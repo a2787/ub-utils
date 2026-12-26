@@ -1,0 +1,79 @@
+<header>
+  <div class="mark" aria-hidden="true"><svg viewBox="0 0 40 40" width="40" height="40"><rect width="40" height="40" rx="12" fill="#143d36"/><path d="M10 11h20v13H20l-6 5v-5h-4z" fill="none" stroke="#fbebcd" stroke-width="2" stroke-linejoin="round"/><path d="M16 16v3m7-3v3" stroke="#b8ea6f" stroke-width="3" stroke-linecap="round"/></svg></div>
+  <div class="brand">OmniBlock <span>语境实验室</span></div>
+  <div class="badge"><span></span> 离线回放</div>
+</header>
+<main>
+  <section class="intro">
+    <div><p class="kicker">阅读练习　/　反话</p>
+      <h1>这句夸奖，听起来对吗？</h1>
+      <p id="intro"></p>
+    </div>
+    <div class="counter"><strong id="count"></strong><span id="completion"></span></div>
+  </section>
+  <nav class="modes" aria-label="选一套练习">
+    <button data-set="turn" aria-pressed="true">同一个人，两件事</button>
+    <button data-set="pair" aria-pressed="false">换个对象</button>
+    <button data-set="single" aria-pressed="false">独立短句</button>
+  </nav>
+  <div class="toolbar">
+    <div class="series">
+      <button id="prev" aria-label="上一题">‹</button>
+      <label><span class="sr">题目</span><select id="question"></select></label>
+      <button id="next" aria-label="下一题">›</button>
+    </div>
+    <div class="axes" id="axes" role="group" aria-label="对照方式">
+      <button id="line" aria-pressed="true">换发言</button>
+      <button id="scene" aria-pressed="false">换场景</button>
+      <button id="pivot"></button>
+      <button id="other">换另一对</button>
+    </div>
+  </div>
+  <section class="work" aria-label="并排读一读">
+    <div id="shared"></div>
+    <div id="cards"></div>
+    <div class="cta">
+      <span id="hint" role="status" aria-live="polite"></span>
+      <button id="reveal" class="primary" aria-expanded="false" aria-controls="after"></button>
+    </div>
+  </section>
+  <section id="after" hidden>
+    <div class="modelbar">
+      <h2 id="model-title">把两条放在一起看</h2>
+      <label>本机录制 <select id="model"><option value="4b">Qwen3.5 · 4B</option><option value="2b">Qwen3.5 · 2B</option></select></label>
+      <button id="mistake">找一处误判 →</button>
+    </div>
+    <p id="summary"></p>
+    <div id="findings"></div>
+    <details id="grid">
+      <summary>这一组的所有组合</summary>
+      <p>每格先写编题读法，再写模型读法。选一格可跳转到对应场景。</p>
+      <div id="map"></div>
+    </details>
+    <details id="compare">
+      <summary>换个问法，或把语境遮住</summary>
+      <p>移动选项、遮住原话，或把同一句话移到别的场景。所有结果来自相互独立的请求。</p>
+      <div id="methods"></div>
+    </details>
+    <details id="report">
+      <summary id="report-title">看整套表现</summary>
+      <p id="scale"></p>
+      <div id="totals" tabindex="0" role="region" aria-label="各方法成绩，可左右滚动"></div>
+      <p id="gate"></p>
+    </details>
+  </section>
+  <section class="legend">
+    <h2>这里的四种读法</h2>
+    <dl>
+      <div><dt>真心称赞</dt><dd>事情和夸奖对得上。</dd></div>
+      <div><dt>反话批评</dt><dd>反着说，追问当事人能选择的做法或承诺。</dd></div>
+      <div><dt>借机取笑</dt><dd>拿当事人的困境、难处或已经拒绝的事取乐。</dd></div>
+      <div><dt>依据不足</dt><dd>还缺重要背景，多种理解都说得通。</dd></div>
+    </dl>
+    <p>前两种都保留，取笑只请人复核，看不清时暂缓。短句、反讽或不同意见本身不构成处罚理由。</p>
+  </section>
+</main>
+<footer>
+  <p>264 个合成情境 · 编题解释只提供一种参考，无法证明作者动机或读者共识。页面不运行模型，不连接网站，也不改名单。</p>
+  <p>选择只留在本页。刷新即清空。<button id="reset">清空我的选择</button></p>
+</footer>

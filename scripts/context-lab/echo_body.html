@@ -1,0 +1,47 @@
+<header><strong>OmniBlock 语境实验室</strong><span>合成弹幕 · 离线回放</span></header>
+<main>
+  <h1>看起来像，<em>意思一样</em>吗？</h1>
+  <p>先读场景，再点两句比较。留意有人在反对、补充细节，或说起了另一个对象。</p>
+  <p class="note">场景供你读。模型一次只读两条弹幕，也会看错。这里只做对照，不收集选择、不隐藏内容、不改名单。</p>
+  <nav aria-label="切换场景">
+    <button id="prev">上一组</button>
+    <select id="case" aria-label="选择组号"></select>
+    <button id="next">下一组</button>
+  </nav>
+  <div aria-live="polite"><h2 id="title"></h2><p id="scene"></p></div>
+  <div class="tools">
+    <label>分组方法<select id="method"></select></label>
+    <label>顺序与缺句<select id="view"></select></label>
+    <button id="reset">还原六句</button>
+  </div>
+  <div class="spread">
+    <section aria-label="六句弹幕">
+      <div id="lines"></div>
+      <div id="aside"></div>
+      <p id="groups" role="status"></p>
+    </section>
+    <section class="compare" aria-label="两句对照">
+      <div id="result" aria-live="polite" aria-atomic="true"></div>
+      <div id="methods"></div>
+      <details id="help"><summary>这几个方法怎么看？</summary>
+        <p>单字重合看两句共有的字占多少，至少一半才连。语义相似用中文模型的向量比较，门槛为 0.80。两个数都不能当作概率。</p>
+        <p>单向只问前一句能否推出后一句，反序会改变方向。双向还要求反过来也能推回。再查第三句时，如果它与这两句的关系一个能推出，一个有矛盾，就把这两句拆开。</p>
+        <p>以上每种方法各自成组。连在一起的几句，必须任意两句都直接相连。拿走两句后会重新算组，拿走的原话仍能看到。</p>
+      </details>
+      <button id="different">看方法分歧</button>
+      <button id="clear">重新选句</button>
+    </section>
+  </div>
+  <details id="answer">
+    <summary>编题参考、理由与错例</summary>
+    <div id="roles"></div>
+    <p id="why"></p>
+    <strong id="reference"></strong>
+    <div id="errors"></div>
+  </details>
+  <section class="totals">
+    <h2>有多少组经得起缺句？</h2>
+    <p>联合通过要同时满足两点。完整六句的 15 对全部分对，拿走两句的 3 种情况也都没有误并。反序另看。36 组都用自编的参考答案，108 种缺句情况来自相同的 36 组。</p>
+    <div id="scores"></div>
+  </section>
+</main>

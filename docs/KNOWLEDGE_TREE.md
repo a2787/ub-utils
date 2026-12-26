@@ -57,15 +57,14 @@ AGENTS.md
 │   └── runtime/                             ← 本机生成物，含凭据，始终被 Git 忽略
 ├── 启动网关.cmd                             ← legacy：双击调用 PowerShell 7 启动本地网关
 ├── docs/maintenance/HISTORY_INDEX.md      ← 历史事实按需索引
-│   ├── docs/maintenance/plans/             ← 已关闭计划的短归档
-│   ├── docs/maintenance/plans/2026-11-18-current-history-archive.md ← CURRENT 早期日期条目逐字归档
-│   ├── docs/maintenance/plans/2026-12-25-current-history-archive.md ← 10 月 30 日存储和桥接原始证据
-│   ├── docs/maintenance/plans/2026-12-26-reading-closure.md ← 029 至 031 的范围、验收与限制
-│   ├── docs/maintenance/plans/2026-12-26-reading-validation.md ← 027 至 031 原始验收记录
-│   ├── docs/maintenance/plans/2026-12-26-november-validation.md ← 11 月桌面三版的原始记录
-│   ├── docs/maintenance/plans/2026-12-26-plan-closure.md ← v0.64.1 本地候选五项验收与限制
-│   ├── docs/maintenance/plans/2026-12-26-v0641-validation.md ← v0.64.1 交付前验证记录
-│   ├── docs/maintenance/plans/2026-12-26-context-closure.md ← 语境复核、实验与盲读的九项结论
+│   ├── docs/maintenance/plans/             ← 历史按上方索引读取
+│   │   ├── 2026-11-18-current-history-archive.md 与 2026-12-25-current-history-archive.md
+│   │   ├── 2026-12-26-november-validation.md、2026-12-26-v0641-validation.md
+│   │   ├── 2026-12-26-plan-closure.md、2026-12-26-context-closure.md
+│   │   ├── 2026-12-26-reading-closure.md、2026-12-26-reading-validation.md
+│   │   ├── 2026-12-26-first-reviews.md     ← 0.65.0、0.65.1 验收
+│   │   ├── 2026-12-26-tone-closure.md      ← 反话和复读的取舍
+│   │   └── 2026-12-26-timeline-closure.md  ← 时间线与本机试写
 │   └── docs/maintenance/LEGACY-HISTORY.md ← 重组前只读完整历史
 ├── README.md                              ← 安装用户行为摘要与当前限制
 │   ├── docs/usage/PLATFORMS.md            ← 分平台实现细节、限制与验证状态

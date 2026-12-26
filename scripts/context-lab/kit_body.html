@@ -1,0 +1,106 @@
+<header>
+  <svg aria-hidden="true" viewBox="0 0 40 40" width="40" height="40"><rect width="40" height="40" rx="12" fill="#143d36"/><path d="M10 11h20v13H20l-6 5v-5h-4z" fill="none" stroke="#fbebcd" stroke-width="2" stroke-linejoin="round"/><path d="M16 16v3m7-3v3" stroke="#b8ea6f" stroke-width="3" stroke-linecap="round"/></svg>
+  <div class="brand">OmniBlock <span>语境实验室</span></div>
+  <p class="edition"><i></i> {{edition}}</p>
+</header>
+<main>
+  <a class="blind" href="{{root}}blind.html">
+    <span><b>想先独立判断？</b> 先做一卷盲读，再看回放。两边有些题相同。</span>
+    <strong>选一卷试试 <span aria-hidden="true">↗</span></strong>
+  </a>
+  <section class="intro" aria-labelledby="title">
+    <div class="lead">
+      <p class="kicker">中文讨论　/　离线练习</p>
+      <h1 id="title">同一句话，<br>换个<em>语境</em>呢？</h1>
+      <p>只看一句弹幕，很难分清有人在夸奖、质疑，还是拿别人取乐。换个场景，看看你和模型会在哪里读出不同的意思。</p>
+      <a class="primary" href="{{root}}pragmatics.html">和模型一起读反话 <span aria-hidden="true">→</span></a>
+    </div>
+    <fieldset class="story">
+      <legend>先凭直觉　·　换一幕试试</legend>
+      <blockquote>“你可真会挑时候。”</blockquote>
+      <input class="case" type="radio" id="case1" name="scene" checked>
+      <label for="case1">合影</label>
+      <input class="case" type="radio" id="case2" name="scene">
+      <label for="case2">告别</label>
+      <input class="case" type="radio" id="case3" name="scene">
+      <label for="case3">停电</label>
+      <div class="stage">
+        <section id="first">
+          <h2>01　等来了一束光</h2>
+          <p>摄影师等云散开，刚按下快门，一束光正好落在两位老人的脸上。</p>
+          <small>这里听起来像一句由衷的夸奖。</small>
+        </section>
+        <section id="second">
+          <h2>02　打断了一次告别</h2>
+          <p>摄影师答应全程不打扰。老人刚开口念告别信，他就喊停，要大家挪位置。</p>
+          <small>这里可能在追问他为什么打破承诺。</small>
+        </section>
+        <section id="third">
+          <h2>03　又有人起哄</h2>
+          <p>摄影师失业后刚接到一单，就赶上停电。他请大家别再拿他的运气开玩笑，旁人还在起哄。</p>
+          <small>拿别人无法控制的事取笑他，值得多看一眼。</small>
+        </section>
+      </div>
+      <p class="manual">自编示例与一种读法 · 切换时没有运行模型</p>
+    </fieldset>
+  </section>
+  <section aria-labelledby="lessons">
+    <div class="row"><h2 id="lessons">选一个问题</h2><span>七组回放　/　断网可用</span></div>
+    <div class="cards">
+      <a href="{{root}}timeline.html">
+        <span class="category">01　/　弹幕时间线</span>
+        <h3>说的是哪一幕？</h3>
+        <p>把画面错开几秒，再换掉最关键的一幕。模型会停下来，还是硬找个解释？</p>
+        <strong>换掉一幕 <span aria-hidden="true">↗</span></strong>
+      </a>
+      <a href="{{root}}studio.html">
+        <span class="category">02　/　对象</span>
+        <h3>这话在说谁？</h3>
+        <p>一条弹幕，三种背景。试着改选一条证据，看看它说的是工具，还是旁边的人。</p>
+        <strong>重选证据 <span aria-hidden="true">↗</span></strong>
+      </a>
+      <a href="{{root}}pragmatics.html">
+        <span class="category">03　/　反话</span>
+        <h3>是在批评，还是取笑？</h3>
+        <p>同一个人遇上了两件事。一件可以自己做主，一件身不由己。两句夸奖该怎么读？</p>
+        <strong>对照四种读法 <span aria-hidden="true">↗</span></strong>
+      </a>
+      <a href="{{root}}danmaku.html">
+        <span class="category">04　/　相邻弹幕</span>
+        <h3>他在接上一句吗？</h3>
+        <p>换掉原话或邻近弹幕，看模型能否区分起哄和劝阻。挨得近也可能在说不同的事。</p>
+        <strong>看前后两句 <span aria-hidden="true">↗</span></strong>
+      </a>
+      <a href="{{root}}context.html">
+        <span class="category">05　/　评论与帖子</span>
+        <h3>原话是谁说的？</h3>
+        <p>看看作品、直接回复和引用带来了什么。对照只读一句时的结果，也能翻到误判。</p>
+        <strong>读同一句话 <span aria-hidden="true">↗</span></strong>
+      </a>
+      <a href="{{root}}reading.html">
+        <span class="category">06　/　个人偏好</span>
+        <h3>这次想先看什么？</h3>
+        <p>在一组发言里换个阅读目的，给出几个例子再排一次。不想看，也可以保留别人的发言。</p>
+        <strong>重排一组发言 <span aria-hidden="true">↗</span></strong>
+      </a>
+      <a class="echo" href="{{root}}echo.html">
+        <span class="category">07　/　复读与异议</span>
+        <h3>用词很像，意思就一样吗？</h3>
+        <p>有人换了个说法，有人恰好在反对。选两句弹幕，看看第三句能不能让模型发现误会。</p>
+        <strong>找出分歧 <span aria-hidden="true">↗</span></strong>
+      </a>
+    </div>
+  </section>
+  {{private}}
+  <aside>
+    <h2>这些例子能说明什么？</h2>
+    <div>
+      <p>可以观察模型如何受措辞和背景影响。公开回放采用合成文字和固定的本机测评记录。参考读法可能有争议，不能代表真实使用效果或断定作者动机。</p>
+      <p>浏览器后退可回到这里。页面不收集答案，不安装脚本，也不改名单。盲读可主动导出，答卷可能透露个人偏好，请留在本机。</p>
+    </div>
+  </aside>
+</main>
+<footer>
+  <span>OmniBlock　/　GPL v3</span>
+  <div><span>回放源码　github.com/a2787/ub-utils</span> <code>{{revision}}</code></div>
+</footer>

@@ -99,7 +99,8 @@ async function attach(browser, list, flavor, execute, options={}) {
     await page.exposeBinding('__obCompare',(s,k,id,payload)=>
       valid(s,k) ? service.run(id,payload) : {error:'closed'});
     await page.exposeBinding('__obCancel',(s,k,id)=>valid(s,k) && service.cancel(id));
-    await page.setContent(render(list,flavor,channel));
+    const draw=options.render||render;
+    await page.setContent(draw(list,flavor,channel));
     await page.locator('#edit').waitFor({state:'visible',timeout:8000});
     return {page,context,done,close};
   } catch (error) {
@@ -107,12 +108,13 @@ async function attach(browser, list, flavor, execute, options={}) {
     throw error;
   }
 }
-async function open(flavor, dir=defaultDir) {
+// The CLI keeps the original studio. Other bundled tools share the exact window lifecycle.
+async function open(flavor, dir=defaultDir, {prepare=collection,render:draw=render,execute=local}={}) {
   quiet();
   let launchChromium, list, browser;
   try {({launchChromium}=require('../../test/runtime.cjs'));}
   catch {throw Error('runtime');}
-  try {list=collection();}
+  try {list=prepare(flavor);}
   catch {throw Error('replay');}
   try {browser=await launchChromium({headless:false,args:[
     '--disable-background-networking','--disable-sync','--disable-extensions','--disable-breakpad',
@@ -121,7 +123,8 @@ async function open(flavor, dir=defaultDir) {
   let app;
   const stop=()=>{if(app) void app.close();};
   try {
-    app=await attach(browser,list,flavor,(items,signal,notify)=>local(items,signal,notify,{dir,flavor}));
+    app=await attach(browser,list,flavor,(items,signal,notify)=>
+      execute(items,signal,notify,{dir,flavor,prepared:list}),{render:draw});
     process.once('SIGINT',stop);
     process.once('SIGTERM',stop);
     if(!await app.done) throw Error('cleanup');

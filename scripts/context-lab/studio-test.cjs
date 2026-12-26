@@ -9,6 +9,11 @@ const {job}=require('./target_method.cjs');
 const {collection,render,build}=require('./studio.cjs');
 const {verify,defaultDir}=require('./studio_host.cjs');
 
+test('从离线包直接打开时能判断自拟功能需要什么',()=>{
+  const html=render([{text:'试写'}]);
+  assert(html.includes('不含启动器或模型')&&html.includes('Windows')&&html.includes('完整源码'));
+});
+
 function reference() {
   // Unpack H/N/U and A/B/C/X separately, without relying on choose(), projection()
   // or on the order of the rendered cards. Resolve a tie or X before remapping.

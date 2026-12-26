@@ -32,6 +32,9 @@
 | [plans/2026-12-26-context-closure.md](plans/2026-12-26-context-closure.md) | OB-AI-018 至 026 的原范围、验收及离线结论 | 追溯实验和未达标路线，真实站点及真人证据仍待补 |
 | [plans/2026-12-26-reading-closure.md](plans/2026-12-26-reading-closure.md) | OB-AI-029 至 031 合成弹幕与个人阅读工具 | 追溯定位、换序、试写、纠偏、验收及未达标路线 |
 | [plans/2026-12-26-reading-validation.md](plans/2026-12-26-reading-validation.md) | 027 至 031 的三节验收记录 | 弹幕、定位、试写、排序和本地复核 |
+| [plans/2026-12-26-first-reviews.md](plans/2026-12-26-first-reviews.md) | 0.65.0 与 0.65.1 桌面交付和验收原文 | 追溯人工复核、临时反馈、首轮升级和撤销 |
+| [plans/2026-12-26-tone-closure.md](plans/2026-12-26-tone-closure.md) | OB-AI-032 与 039 的合成反话与复读 | 同人换事及保留异议的验收和失败条件 |
+| [plans/2026-12-26-timeline-closure.md](plans/2026-12-26-timeline-closure.md) | OB-AI-036 至 038 的时间线与试写 | 复查错选、缺段与三次换序 |
 | [plans/2026-12-26-november-validation.md](plans/2026-12-26-november-validation.md) | 2026-11-18 至 11-23 三节桌面记录 | 追溯 0.63.3、0.63.4、0.64.0 的存储限制、初次提示、旧页面与安装观察 |
 | [LEGACY-HISTORY.md](LEGACY-HISTORY.md) | 文档重组前的完整维护与交接记录，保持原顺序和原文字 | 只读历史；不追加当前状态，不作为当前规则来源 |
 

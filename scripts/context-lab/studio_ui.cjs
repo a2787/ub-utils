@@ -176,7 +176,7 @@ module.exports=function mount(rows,live,channel) {
   $('reveal').onclick=()=>{shown=!shown;key=false;reset();draw();};
   $('gold').onclick=()=>{key=!key;draw();};
   if(!live) {
-    $('access').textContent='这是固定题回放，不含权重。要自拟场景，请在已备好本机资源的项目目录打开 scripts/context-lab/Open-Studio.cmd。';
+    $('access').textContent='这是固定题回放，离线包不含启动器或模型。要自拟场景，请在 Windows 上另备完整源码和本机资源，再打开 scripts/context-lab/Open-Studio.cmd。';
     draw();
     return;
   }

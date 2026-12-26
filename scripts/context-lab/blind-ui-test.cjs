@@ -23,6 +23,14 @@ function fixture() {
   };
 }
 
+test('在选卷和下载位置交代独立性和题键可关联性',()=>{
+  const html=render(fixture());
+  const intro=html.slice(html.indexOf('<h1>'),html.indexOf('</header>'));
+  const save=html.slice(html.indexOf('id="export"'),html.lastIndexOf('</section>'));
+  assert(intro.includes('一人只选一卷')&&intro.includes('初次盲读')&&intro.includes('回放'));
+  assert(save.includes('题键')&&save.includes('个人偏好')&&save.includes('留在本机'));
+});
+
 const scriptOf = html => html.match(/<script>([\s\S]*?)<\/script>/)[1];
 
 // Run the actual embedded script with just the controls and download boundary stubbed.

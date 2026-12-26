@@ -1,0 +1,15 @@
+<section id="mine" aria-labelledby="myLab">
+  <div class="row"><h2 id="myLab">换成自己编的句子</h2><span>本机专用　/　不在公开包内</span></div>
+  <div class="cards">
+    <a href="{{timeline}}"><span class="category">对照三幕</span><h3>给弹幕配一幕</h3><p>自己写三段动作。用本机中文模型比较每段和弹幕的相似度，还可以换掉其中一段。</p><strong>试写一幕 <span aria-hidden="true">↗</span></strong></a>
+    <a href="{{reading}}"><span class="category">调整顺序</span><h3>排一组自己想读的</h3><p>写下阅读目的和几条发言，选一条想多看或少看的例子，再排一次。</p><strong>自己试排 <span aria-hidden="true">↗</span></strong></a>
+    <a href="{{context}}"><span class="category">拆开语境</span><h3>试一条短评</h3><p>改动发言或它的背景，比较本机小模型的处理。请用虚构材料，不输入私人信息。</p><strong>试写一条 <span aria-hidden="true">↗</span></strong></a>
+  </div>
+  <p class="notice">上面三页各约 147 MB，内含 BGE 中文模型。建议一次只开一个，关闭后释放内存。</p>
+  <details><summary>用 Qwen 给同一句话换两种背景</summary>
+    <p>这两个工具需要本机程序。在项目的 <code>scripts/context-lab</code> 文件夹双击启动器。浏览器不会替你启动程序。</p>
+    <dl><dt><code>Open-Tone.cmd</code></dt><dd>试写反话，看四种解释换序和校准前后的变化。</dd>
+    <dt><code>Open-Studio.cmd</code></dt><dd>看弹幕指向谁，再换掉一条证据。</dd></dl>
+    <p>两者默认使用 2B 模型，点运行才会加载。请等上一项结束再开始。更改输入会停止本次计算。关闭隔离窗口即可结束试验。</p>
+  </details>
+</section>
