@@ -9,6 +9,10 @@
 - 当前候选源码 SHA-256：`c5267fd27e81f6f3b51afdcc0a75be25cf7cb260f9eac28ef99c17dbdfb14b1e`（UTF-8，CRLF 转 LF，保留末尾换行）
 - [本版行为与回退](../changelog/v0.65.1.md) · [计划](PLAN.md) · [决策](../decisions/0005-context-review.md) · [语境实验](../../scripts/context-lab/README.md)
 
+## 2026-12-26 同句三境
+
+- `structure regression`　OB-AI-029。[独立方法](../../scripts/context-lab/TARGET.md)已定稿，8 组 Node 反例和 4 组 Python 合成单测通过。2B 在旧题上可分步定位并按句复核，也观察到顺序改变导致的分歧。无产品改动。
+
 ## 2026-12-26 弹幕指向和立场
 
 - `structure regression`　OB-AI-027。[独立离线实验](../../scripts/context-lab/DANMAKU.md)将已有的 444 条弹幕转为开发数据。折外选轮已固定。新增 216 条合成题，五路输入去重为 924 个，题库先于首次推理封存。没有改动发布脚本。
