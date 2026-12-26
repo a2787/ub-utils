@@ -8,7 +8,8 @@
 > **[试试同一句话换了上文会怎样](scripts/context-lab/README.md)**
 > [下载离线回放](https://github.com/a2787/ub-utils/releases/download/v0.65.0/OmniBlock-Context-v0.65.0.html)，用浏览器打开，切换背景或发言，看看模型在哪里误判。无需密钥。
 > 想先独立判断，可[下载盲读页](https://github.com/a2787/ub-utils/releases/download/v0.65.0/OmniBlock-Blind-v0.65.0.html)。它分开问“值得复核吗”和“你想看吗”。
-> 想输入自己的句子，可另行构建本机试句页。这些实验与用户脚本分开运行，无法据此推断真实网站上的判断准确率。
+> **[弹幕实验室](scripts/context-lab/DANMAKU.md)** 可以把同一句话从面具换到真人脸上，再看看旁人的一句话会不会让模型误判。
+> 用 `node scripts/context-lab/dm_replay.cjs danmaku.html` 生成离线页。另有可自拟试句的本机版。这些实验与用户脚本分开，无法据此推断真实网站上的准确率。
 
 ---
 

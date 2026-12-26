@@ -13,6 +13,9 @@
 
 - `structure regression`　OB-AI-027。[独立离线实验](../../scripts/context-lab/DANMAKU.md)将已有的 444 条弹幕转为开发数据。折外选轮已固定。新增 216 条合成题，五路输入去重为 924 个，题库先于首次推理封存。没有改动发布脚本。
 - `structure regression`　开封前复核发现 027 的 18 条短句应审与 18 条待定可由句长分开，不能据此推出学会语境。冻结程序比预设文字多一项对照否决。独立检查 `dm_audit.cjs` 分开报相对指标、对象对照和原合并结果。已验证错配背景持平的反例。OB-AI-029 另设同句与同长对照。
+- `structure regression`　OB-AI-027 终测。四种方法共 3696 次本机推理。对象题 24 组各有 4 格，四种方法均无整组全对。忽略无关干扰时，直接问答减少 11 条误送，也少找回 17 条。三种新方法均未满足相对目标，原问答也不适合自动处理。
+- `structure regression`　OB-AI-028。仓库根目录 `node scripts/context-lab/dm_replay.cjs danmaku.html` 生成单页，140592 字节，SHA-256 `e8654ec3bbf04cf0376bc5c4c2aa5810f76d760ba05ddc3cf225e48e51ad105c`。用 `node test/context-danmaku.cjs` 和传入成品路径两种方式核对 216 条、3456 组对照、275 个筛选定位和 144 个同组搭配。覆盖 320、390、768、940、1280 像素，未观察到外连、下载、存储写入或页面异常。选择留本页，独立于脚本，回退仍可用 0.65.0 两份附件。
+- `structure regression`　`node test/ai-context.cjs` 已纳入第三份回放。`node scripts/context-lab/check.cjs` 89 项，Python 三组单测 7、7、6 通过。只用合成数据。无真人答卷，OB-AI-027 余项及逐站观察仍为 `blocked`。
 
 ## 2026-12-26 v0.65.1 原页撤销和临时反馈
 

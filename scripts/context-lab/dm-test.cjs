@@ -236,3 +236,50 @@ test('相对目标达标不等于对象对照达标，保留冻结版的合并�
     allow:{upToEight:16, longer:20}, block:{upToEight:0, longer:18}, defer:{upToEight:18, longer:0},
   });
 });
+
+test('四路锁定回读与对照，保留失败的结果，不把成绩当作测试是否通过', () => {
+  const {replay} = require('./dm_score.cjs');
+  const {summary} = require('./dm_audit.cjs');
+  const r = replay(), {tests} = summary(r);
+  assert.deepEqual(Object.values(r.costs).map(v => v.unique), [924,924,924,924]);
+  assert.deepEqual(Object.values(r.decisions).map(d => d.meetsCriteria), [false,false,false]);
+  assert.deepEqual(Object.values(tests).map(d => d.relative.length), [4,3,2]);
+  assert.deepEqual(tests.plain.failedControls, []);
+  for (const [type, ref] of Object.entries({
+    target:[[48,39,39,0,0],[42,15,9,0,0],[51,26,29,0,0],[45,24,21,0,0]],
+    stance:[[25,10,11,0,5],[26,5,7,0,6],[25,13,14,0,2],[28,8,12,0,5]],
+    short:[[40,6,10,9,40],[35,5,4,2,35],[41,2,3,2,41],[38,1,2,3,38]],
+  })) {
+    const s = models.map(name => r.result[type][name].outcomes.full);
+    assert.deepEqual(s.map(v => [v.accuracy.n,v.falsePositiveRate.n,v.recall.n,v.unsafeDefer.n,v.groupAccuracy.n]), ref);
+  }
+  assert.equal(r.result.target.qwen.comparisons.work.addedFP, 11);
+  assert.equal(r.result.target.qwen.comparisons.work.removedFP, 0);
+  assert.equal(r.result.target.paired.comparisons.plain.corrected, 3);
+  assert.equal(r.result.target.paired.comparisons.plain.regressed, 9);
+  const first = r.detail.target[0].actions;
+  assert.equal(first.qwen.work,'allow');
+  assert.equal(first.qwen.full,'block');
+  assert.equal(first.nli.full,'allow');
+  assert.equal(first.plain.full,'block');
+  assert.equal(first.paired.full,'block');
+});
+
+test('独立弹幕页的内容策略只放行本页两块，转义标记，不引用脚本模型或持久化', () => {
+  const {createHash} = require('node:crypto');
+  const {build, render} = require('./dm_replay.cjs');
+  const html = build();
+  assert.equal(hash(html), 'e8654ec3bbf04cf0376bc5c4c2aa5810f76d760ba05ddc3cf225e48e51ad105c');
+  const policy = html.match(/Content-Security-Policy" content="([^"]+)"/)[1];
+  assert.match(policy, /default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; connect-src 'none'/);
+  for (const tag of ['style','script']) {
+    const parts = [...html.matchAll(new RegExp('<'+tag+'>([\\s\\S]*?)</'+tag+'>','g'))];
+    assert.equal(parts.length,1);
+    const digest = createHash('sha256').update(parts[0][1]).digest('base64');
+    assert(policy.includes(tag+"-src 'sha256-"+digest+"'"));
+  }
+  assert.doesNotMatch(html,/fetch\(|https?:|\bsrc=|\bhref=|indexedDB|localStorage|sessionStorage|WebSocket|navigator\.|document\.cookie|innerHTML|GM_|<iframe|<form|<object|<embed/i);
+  const noisy = render({text:'</script><div>测试</div>'});
+  assert.equal(noisy.split('</script>').length, 2);
+  assert(!noisy.includes('<div>测试</div>'));
+});

@@ -113,7 +113,7 @@ git diff --check
 | AI 确认与本页撤销 | `node test/ai-context.cjs` 包含 `test/ai-scoped-undo.cjs` 的分段、各入口和跨分 P 回放，混合确认、UID 补充前后与迟到结果另见 `node test/ai-screening.cjs`。核对临时记录既不改变全局历史，也不会自动写入正反馈和样本 |
 | AI 判断、生命周期及同步 | `node test/maintenance-check.cjs --local-only`，其中 `ai-auto-gate` 包含 `ai-lifecycle`。真实模型、设备或服务另行验收 |
 | 中文语境实验 | `node scripts/context-lab/check.cjs`，无模型与网络依赖。变更模型、题库或方法先在对应预设锁定，再按实验 README 另存新记录。弹幕推断和联合编码另跑 DANMAKU 中的 Python 测试。不能调好留出题再声称独立验收 |
-| 语境回放、实验提示、盲读及本机分类 | `node test/ai-context.cjs` 含两种本机产品录制和两份页面。改动分类训练时加 `python -B -X utf8 scripts/context-lab/fit-test.py`。发布附件前用 `node test/context-replay.cjs <回放文件>`、`node test/context-blind.cjs <盲读文件>` 核实字节、控件、无网络和导出。只用合成回执，不公开私有试句、真人回执和权重 |
+| 语境回放、实验提示、盲读及本机分类 | `node test/ai-context.cjs` 含两种本机产品录制和三份离线页面。改动分类训练时加 `python -B -X utf8 scripts/context-lab/fit-test.py`。发布附件前用 `node test/context-replay.cjs <回放文件>`、`node test/context-blind.cjs <盲读文件>` 核实字节、控件、无网络和盲读导出。弹幕实验另用 `node test/context-danmaku.cjs <弹幕回放文件>` 逐条核对四种方法与筛选，测试保持离线。只用合成回执，不公开私有试句、真人回执和权重 |
 | 维护与发布工具 | `node test/maintenance-gates.cjs`、`node test/release-verification.cjs`，两者用模拟进程验证分支与退出码 |
 | B 站评论、快捷拉黑、批量拉黑或弹幕 | `node test/quickblock.cjs` 和 `node test/real-bilibili-probe.cjs --verify-local`；改动弹幕入口时加 `--verify-danmaku-tool --verify-floating-danmaku` |
 | 微博、知乎、贴吧、X 或抖音适配器 | `node test/adapters.cjs` 和 `node test/real-platform-probe.cjs <platform> --verify-local` |

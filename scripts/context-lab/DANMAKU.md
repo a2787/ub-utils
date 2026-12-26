@@ -1,7 +1,19 @@
 # 弹幕里谁在说什么
 
-OB-AI-027 · 2026-12-26。由语境实验维护者在方法、题库或证据改变时更新，12 KiB。旧预设随提交留存，
+OB-AI-027 / 028 · 2026-12-26。由语境实验维护者在方法、题库或证据改变时更新，12 KiB。旧预设随提交留存，
 另起研究需新题。这里仅测试中文合成弹幕。用户脚本不加载实验模型，不会按结果改名单。
+
+## 先试一句
+
+在仓库根目录运行下列命令，浏览器本地打开生成的新文件。不需网络、账号或模型。
+
+```sh
+node scripts/context-lab/dm_replay.cjs danmaku.html
+```
+
+用「换个对象」第一组，保留原话①，切换场景 A、B。再选「劝阻还是附和」，保持背景，改看原话②。
+点「看模型怎么判」后能对照删去旁人、只读原话、只读背景或换错背景，也可主动展开整组答案。筛选按组，先定位到首条符合条件的搭配。
+每个人都可跳过选择，刷新即清空。回放只读录制结果，含失误。试题和解释由模型辅助编写，可包含挖苦或攻击。
 
 ## 先分清两件事
 
@@ -52,12 +64,58 @@ OB-AI-027 · 2026-12-26。由语境实验维护者在方法、题库或证据改
   四份隔离材料在选型后才编写，编写者见过项目维护摘要，未看预测或另一份材料。共 216 条，五路去重后每个模型只处理 924 个输入。按输入摘要排序的 JSON 序列 SHA-256 为 `af4f57d27aa95c54b26fe88d1eb7a6235c21937f139ea8efcd882d43b3903fc0`。
   三套题与 1248 条旧材料逐一核对，规范化原句或作品全文无跨组重复。仅保证文本层面的这一项隔离。
 
+### 开封前复核
+
+在查看四份终测判定前，独立核对确认两处限制。冻结程序把对象对照也纳入「继续研究」，比上文的文字约定更严。后文同时列两项，分别报告第一句的相对指标和第二句的对象对照。仍保留 `dm_score.cjs` 的合并否决，不据结果放宽。仅通过对照不能证明模型理解了指向。
+
+短句按 `arena.clean` 去标点和空白后，18 条应审都至少 9 字，18 条待定都至多 8 字，36 条正常各有 20、16 条。即使从未读懂句意也有机会区分前两类，不能断言模型实际用了句长。保留原题，另用同句三境检验。
+
+## 三套终测
+
+`structure regression`　题库与方法在 `fd5afe6` 锁定，复核口径见 `b0915bd`，录制摘要见[清单](dm_seal.cjs)。各列依次为直接问答、多假设、基础、成对。完整输入的误送只计正常发言，找回只计送审，漏审含延期。表内数值为条数或组数。
+
+| 分项 | [直接](runs/dm-qwen.json) | [推断](runs/dm-nli.json) | [基础](runs/dm-plain.json) | [成对](runs/dm-paired.json) |
+|---|---:|---:|---:|---:|
+| 对象判对 /96 |48|42|51|45|
+| 误送 /48，找回 /48 |39，39|15，9|26，29|24，21|
+| 同文、同境两端均对，各 /48 |5，7|5，7|10，5|6，3|
+| 四格全对 /24 |0|0|0|0|
+| 加入旁人后改判，新增误送 |28，11|35，6|19，3|14，6|
+| 立场判对 /48 |25|26|25|28|
+| 劝阻误送 /24，附和找回 /24 |10，11|5，7|13，14|8，12|
+| 二者都对 /24 |5|6|2|5|
+| 短句判对 /72 |40|35|41|38|
+| 误送 /36，找回 /18，待定送审 /18 |6，10，9|5，4，2|2，3，2|1，2，3|
+
+**三种尝试均未达到相对目标。** 只有基础版的对象判对数超过只读原话、只读背景、错配背景（46、48、49）。它比直接问答多判对 3 条，95% 组间重抽区间为 −4.2 至 +10.4 个百分点。成对版与基础版相比改对 3、改错 9，净差 −6.3 个百分点，区间 −11.5 至 −1.0。它在立场题判对更多，短句却漏了 16 条。未接入脚本。
+
+对象第一组，左边是面具时，加入无关的插队抱怨，直接问答与两种训练均把玩笑改成送审。换成手艺人，推断版又漏掉攻击。立场第一组，直接问答连劝阻也送审，其余三法漏掉附和。
+
+四份各 924 次，推理共约 899、1137、39、39 秒。对象完整输入中位 1194、1767、60、60 毫秒。两次微调各约 233、238 秒，多假设复用已核验的开发特征，冷提取约 584 秒。部分作业并行，缓存和负载不同。完整分项、五种输入、漏审去向、耗时、逐条判断及区间见下方 JSON 命令。
+
+`blocked`　真人判断与真实站点仍缺，未作线上效果推断。
+
 ## 本机检查
 
 在仓库根目录运行。Node 检查和回放不依赖 Python、模型或网络。Python 单元测试使用合成小数据。
 
 ```sh
 node scripts/context-lab/check.cjs
+node scripts/context-lab/dm_score.cjs
+node scripts/context-lab/dm_score.cjs --json
+node scripts/context-lab/dm_audit.cjs
 python -B -X utf8 scripts/context-lab/dm_nli_test.py
 python -B -X utf8 scripts/context-lab/dm_joint_test.py
 ```
+
+使用项目测试环境可另跑 `node test/context-danmaku.cjs danmaku.html`。若要重新推理，先按 [README](README.md) 准备 Qwen3.5-2B、llama.cpp 及 Python 环境，联合编码另用 torch 2.13.0、transformers 5.14.1 和 safetensors 0.8.0。各取上方锁定版本的 config.json、tokenizer.json，另取 NLI 的 onnx/model_quantized.onnx 和 BGE 的 model.safetensors。各自平铺放在本机 nli、bge 目录。脚本核对摘要。只写新文件。
+
+```sh
+node scripts/context-lab/arena.cjs direct qwen.json
+python -B -X utf8 scripts/context-lab/dm_nli.py nli test nli.json
+python -B -X utf8 scripts/context-lab/dm_joint.py bge test plain plain.json
+python -B -X utf8 scripts/context-lab/dm_joint.py bge test paired paired.json
+```
+
+复算新录制用 `node scripts/context-lab/dm_audit.cjs qwen.json nli.json plain.json paired.json`。无参数回读封存版本。
+Python 命令也可将 test 换成 dev 并更改输出名，再用 `node scripts/context-lab/dm_score.cjs dev paired dev-paired.json` 复算开发结果，另两种相应换成 plain、nli。不同机器用时与浮点数可能不同。

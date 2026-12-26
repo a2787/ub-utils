@@ -258,6 +258,7 @@ if (require.main === module) (async () => {
     await require('../scripts/context-lab/product.cjs').verifyProducts(browser);
     await require('./context-replay.cjs').suite(browser);
     await require('./context-blind.cjs').suite(browser);
+    await require('./context-danmaku.cjs').suite(browser);
   } finally { await browser.close(); }
   if (report.fail.length) process.exitCode = 1;
 })().catch((error) => { console.error('AI CONTEXT ERROR:', error && error.stack || error); process.exitCode = 1; });

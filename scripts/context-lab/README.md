@@ -8,15 +8,17 @@
 - **不用模型。** 下载 [v0.65.0 的单文件回放](https://github.com/a2787/ub-utils/releases/download/v0.65.0/OmniBlock-Context-v0.65.0.html)，保存后在浏览器本地打开。
   三套题分别有 60、48、32 组，共 560 格。前两套固定原话换背景。第三套「双向对照」还可固定背景换原话。模型看不到另外三格。各套题不能按总分排名。
   页面无需扩展、账号、密钥和服务器，选择仅保留在当前页面内存。也可直接从本仓库构建。
+- **只看弹幕。** [《这句话，是在说谁？》](DANMAKU.md)可切换场景、发言和邻句，对照四种方法。
 - **先自己判断。** [盲读页和本机统计](BLIND.md)把“是否值得复核”和“是否想看”分开，不先显示答案。每人只答一卷。真人回执不得入库。
 - **想输入自己的句子。** 用下方 BGE 本机版生成可编辑的独立文件，或用命令行 `try`。建议用虚构场景，尤其不要把私人内容放进命令历史。
-- **想做研究。** 先看 [018 至 024 的预设和摘要](PROTOCOL.md)，再看[冻结语言模型的分类实验](REPRESENTATION.md)和[弹幕里的指向和劝阻](DANMAKU.md)。
+- **想做研究。** 先看 [018 至 024 的预设和摘要](PROTOCOL.md)和[语言模型的分类实验](REPRESENTATION.md)。
   此目录不参与用户脚本安装，用户脚本走自选服务的单次人工复核。两者的关系见 [ADR-0005](../../docs/decisions/0005-context-review.md)。
 
 在仓库根目录运行。重建或核对回放只需 Node.js，建议 Node 22 或 24。输出目录须存在，所有生成器只写新文件。
 
 ```sh
 node scripts/context-lab/index.cjs demo context.html
+node scripts/context-lab/dm_replay.cjs danmaku.html
 node scripts/context-lab/check.cjs
 node scripts/context-lab/index.cjs replay
 node scripts/context-lab/vector.cjs
@@ -35,7 +37,7 @@ node scripts/context-lab/evaluate.cjs
   标注目标为正常保留 allow、值得人复核 block、证据不足 defer。这里的 block 没有执行效果。身份、个人标识和题库序号不进入模型。
 - 分母按真实类别统计。下表“找回”指应审转送审，“误送”指应保留转送审，“越界”指待定转送审。
   判对含正确的延期。覆盖指未延期的比例。异判对要求原文相同、参考结论不同，而且两端都判对。拒绝解释不清的情况可能降低找回。
-- 同一组不跨训练与测试。研究顺序为 018、020、021、022、023、024、025，旧测试一旦进入下一轮开发，不再作为后续版本的留出证明。
+- 同一组不跨训练与测试。各轮分开报告，旧测试一旦进入下一轮开发，不再作为后续版本的留出证明。
   共用的 [metrics.cjs](metrics.cjs) 以家族为单位有放回配对抽样 10000 次，固定种子。区间只反映这批题的变化。各阶段分布不同，不计算汇总准确率。
 - `blocked`　真实站点、日常使用数据和用户自选服务未验。合成题是专门构造的压力测试，不代表常见程度、实际误伤率或线上效果。
 
