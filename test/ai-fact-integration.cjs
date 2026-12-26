@@ -10,7 +10,7 @@ const USERSCRIPT = fs.readFileSync(path.join(ROOT, 'omniblock.user.js'), 'utf8')
 const PROVIDER_URL = 'http://127.0.0.1:4000/v1/chat/completions';
 const FACT_URL = 'http://127.0.0.1:4001/v1/fact-check';
 const SHIM = `
-window.__gm = { 'omniblock:ai-direct-config:v1': JSON.stringify({ version: 1, apiKey: 'synthetic-direct-key' }), 'omniblock:data:v1': JSON.stringify({ version: 1, persons: {}, settings: {
+window.__gm = { 'omniblock:ai-direct-config:v1': JSON.stringify({ version: 2, providerUrl: '${PROVIDER_URL}', boundKey: 'synthetic-direct-key' }), 'omniblock:data:v1': JSON.stringify({ version: 1, persons: {}, settings: {
   enabled: true, hideMode: 'collapse', showHoverButton: true, showQuickBlock: false,
   showBulkBlock: true, localBackupEnabled: false, logEnabled: false,
   aiEnabled: false, aiProviderUrl: '${PROVIDER_URL}', aiProviderModel: 'omni-default', aiRules: [{ id: 'synthetic-rule', text: '明确事实性错误需要核查', enabled: true }],
@@ -23,7 +23,12 @@ window.GM_deleteValue = (k) => { delete window.__gm[k]; };
 window.GM_addStyle = (css) => { const add=()=>{ const s=document.createElement('style'); s.textContent=css; (document.head||document.documentElement).appendChild(s); }; if(document.head||document.documentElement) add(); else document.addEventListener('DOMContentLoaded', add); };
 window.GM_registerMenuCommand = () => {}; window.GM_addValueChangeListener = () => {};
 window.GM_info = { script: { name: '本地内容过滤增强', version: '0.54.0', namespace: 'https://github.com/a2787/ub-utils' } };
+window.__factTransport = [];
 window.GM_xmlhttpRequest = (opts) => {
+  if (String(opts.url).includes('/fact-check')) window.__factTransport.push({
+    auth: Object.keys(opts.headers || {}).some(k => k.toLowerCase() === 'authorization'),
+    direct: opts.__obTransport === 'direct', stopRedirect: opts.redirect === 'error',
+  });
   try { const body = JSON.parse(opts.data || '{}'); if (String(opts.url).includes('/fact-check')) window.__factBodies.push(body); else window.__aiBodies.push(body); } catch (error) {}
   fetch(opts.url, { method: opts.method || 'GET', headers: opts.headers || {}, body: opts.data || undefined })
     .then(async (response) => ({ status: response.status, responseText: await response.text() }))
@@ -119,6 +124,10 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
       status: window.OB.ai.status().factRetrieval,
     };
   });
+  const factTransport = await page.evaluate(() => window.__factTransport);
+  if (factTransport.length && factTransport.every(t => !t.auth && !t.direct && t.stopRedirect))
+    report.pass.push('FACT-6 本机核查不携带模型凭据，不跟随重定向');
+  else report.fail.push('FACT-6 桩传输错误 ' + JSON.stringify(factTransport));
   if (result.aiCalls >= 2 && result.factCalls === 1 && result.firstHasSources && result.lastHasSources && result.factHasOnlyClaims && !result.leakedIdentity) report.pass.push('FACT-2 Canary 先分类再按 ordinal claim id 请求 broker，未携带身份或 URL');
   else report.fail.push('FACT-2 事实核查请求边界异常：' + JSON.stringify(result));
   if (result.reviewCandidates === 1 && result.status && result.status.checked >= 1 && !result.storeHasIdentity) report.pass.push('FACT-3 受限矛盾来源只生成一个待人工审核候选，未自动写入名单');

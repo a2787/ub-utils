@@ -6,6 +6,7 @@
 (() => {
   'use strict';
 
+  const DATA_KEY = 'omniblock:data:v1';
   const DEVICE_CONFIG_KEY = 'omniblock:ai-device-config:v1';
   const MAX_BODY_CHARS = 256 * 1024;
   const MAX_RESPONSE_CHARS = 2 * 1024 * 1024;
@@ -23,9 +24,7 @@
       const host = String(url.hostname || '').toLowerCase();
       const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(host);
       if ((url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback))
-        || url.username || url.password || url.hash) return '';
-      url.search = '';
-      url.hash = '';
+        || url.username || url.password || /[?#]/.test(url.href)) return '';
       return url.href;
     } catch (error) { return ''; }
   }
@@ -46,15 +45,16 @@
   function normalizeConfig(value) {
     const source = value && typeof value === 'object' ? value : {};
     const providerUrl = normalizeUrl(source.providerUrl);
-    const apiKey = String(source.apiKey || '').trim();
+    const apiKey = source.version === 2 && typeof source.boundKey === 'string' ? source.boundKey.trim() : '';
     const model = String(source.model || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
-    if (!providerUrl || apiKey.length < 8 || apiKey.length > 512) return null;
+    if (!providerUrl || providerUrl !== source.providerUrl || apiKey.length < 8 || apiKey.length > 512) return null;
     return { providerUrl, model, apiKey };
   }
 
   function publicConfig(value) {
     const config = normalizeConfig(value);
-    return config ? { configured: true, providerUrl: config.providerUrl, model: config.model } : { configured: false, providerUrl: '', model: '' };
+    return config ? { configured: true, providerUrl: config.providerUrl, model: config.model }
+      : { configured: false, reenter: !!value, providerUrl: '', model: '' };
   }
 
   async function getConfig() {
@@ -93,7 +93,7 @@
     try {
       const response = await fetch(url, {
         method: 'POST',
-        credentials: 'omit',
+        credentials: 'omit', redirect: 'error',
         headers: {
           'Content-Type': 'application/json',
           Accept: 'application/json',
@@ -142,14 +142,32 @@
     if (message.type === 'omniblock-device-config:set') {
       const providerUrl = normalizeUrl(message.providerUrl);
       const model = String(message.model || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
-      chrome.storage.local.get(DEVICE_CONFIG_KEY).then((values) => {
+      chrome.storage.local.get([DEVICE_CONFIG_KEY, DATA_KEY]).then((values) => {
         const previous = normalizeConfig(values && values[DEVICE_CONFIG_KEY]);
-        const suppliedKey = String(message.apiKey || '').trim();
-        const apiKey = suppliedKey || (message.keepExisting && previous ? previous.apiKey : '');
+        const suppliedKey = typeof message.apiKey === 'string' ? message.apiKey.trim() : '';
+        if (!suppliedKey && message.keepExisting && previous?.providerUrl !== providerUrl) {
+          sendResponse({ ok: false, error: 'direct-ai-key-required' }); return;
+        }
+        const apiKey = suppliedKey || (message.keepExisting === true && previous?.providerUrl === providerUrl ? previous.apiKey : '');
         if (!providerUrl || apiKey.length < 8 || apiKey.length > 512) {
           sendResponse({ ok: false, error: 'direct-ai-config-invalid' }); return;
         }
-        return chrome.storage.local.set({ [DEVICE_CONFIG_KEY]: { providerUrl, apiKey, model } })
+        // 只在同一次写入中更新设备绑定和三项普通设置，原样保留名单和其他字段。
+        // 不经过同步导出，避免给尚未初始化的提示词或反馈写入空对象。
+        const object = v => v && typeof v === 'object' && !Array.isArray(v);
+        let data = values[DATA_KEY];
+        if (data === undefined) data = { version:1, persons:{}, settings:{} };
+        if (typeof data === 'string') {
+          try { data = JSON.parse(data); } catch { data = null; }
+        }
+        if (!object(data) || data.version !== 1 || !object(data.persons) || !object(data.settings)) {
+          sendResponse({ ok:false, error:'direct-ai-data-invalid' }); return;
+        }
+        const settings = { ...data.settings, aiMode:'direct', aiProviderUrl:providerUrl, aiProviderModel:model };
+        return chrome.storage.local.set({
+          [DEVICE_CONFIG_KEY]: { version: 2, providerUrl, boundKey: apiKey, model },
+          [DATA_KEY]: JSON.stringify({ ...data, settings }),
+        })
           .then(() => sendResponse({ ok: true, config: { configured: true, providerUrl, model } }));
       }).catch(() => sendResponse({ ok: false, error: 'storage-unavailable' }));
       return true;

@@ -4,10 +4,19 @@
 
 ## 当前版本
 
-- 桌面 Tampermonkey 已发布 [v0.65.3](https://github.com/a2787/ub-utils/releases/tag/v0.65.3)，构建 `0.65.3-whole-clause`。
+- 桌面 Tampermonkey 候选 v0.65.4，构建 `0.65.4-bound-endpoint`。公开版 [v0.65.3](https://github.com/a2787/ub-utils/releases/tag/v0.65.3) 须暂停 AI。
 - 最近验证的源码快照：`783fb5d57e40689d456d820071ffb28ad693828f`（已提交版本 v0.65.3）
-- 当前候选源码 SHA-256：`44b30eabc0bd2c34aaf6e4eed545880da965e0b47a65e735fc4b1b9898ecca46`（UTF-8，CRLF 转 LF，保留末尾换行）
-- [本版行为与回退](../changelog/v0.65.3.md) · [计划](PLAN.md) · [决策](../decisions/0005-context-review.md) · [语境实验](../../scripts/context-lab/README.md)
+- 当前候选源码 SHA-256：`35dee8069f50941e978b05388ab0b431d0aae2bdd53035b20916be35fb82cba8`（UTF-8，CRLF 转 LF，保留末尾换行）
+- [本版行为与回退](../changelog/v0.65.4.md) · [计划](PLAN.md) · [决策](../decisions/0005-context-review.md) · [语境实验](../../scripts/context-lab/README.md)
+
+## 2026-12-26 本机 Key 和请求地址
+
+- `structure regression`　OB-AI-045。在 v0.65.3 上用人工合成值复现换主机、端口、路径和重试时的旧值复用。本机核查桩也收到了模型鉴权头。MV3 另复现了换址留空自动沿用、初次设置生成空提示词和反馈、主设置损坏时仍覆盖。没有访问用户实际凭据。
+- `structure regression`　`node test/ai-endpoint.cjs`、`ai-fact-integration` 6 项、`userscript-product`、`ai-bridge`、`ai-screening`、`rule-samples` 通过。扩展用 Playwright 自带 Chromium 和 `OMNIBLOCK_TEST_HEADLESS=1` 跑 `node test/product-extension.cjs` 六项通过，含真实扩展 worker 到本机桩的两次独立请求。扩展未发布。
+- `structure regression`　`node test/userscript-upgrade.cjs` 覆盖六个旧版，升级时六个 GM 值保持，重新设置的假值在降级后也不可用。Tampermonkey 5.5.1 隔离首装、从 0.65.3 至 0.64.0 六路升级通过，首装和 0.65.3 另测重新输入、换址拒绝与切回。0.64.0 自身首启一次已知异常。
+- `structure regression`　补了普通设置导入、跨页通知迟到、未保存地址、设备值无法读回的反例。失配时手动分析不消耗单次选择，拒绝的重试不计用量。`node test/maintenance-check.cjs --local-only` 55 步通过，脚本重组一致，代码健康 23493 行，扩展降级存储 15 项通过。
+- `blocked`　Mimosa `scan-2026-12-26T15-15-14.675Z-b71f1e4e1d8d` 的三份文件摘要与封存 `7f6f39f93a1cfa8eb156068d97f557d3845a8c46934184950007f72473111bd5` 对应。34 文件，读取和解析失败 0，15 高、195 中、1 低，结论 `inconclusive`。旧 44 个编号仍在。新增 167 条均为 advisory、verdictEffect none，同指被忽略的历史测试产物，提示 MongoDB 排序。对应行无该调用，附近是数组排序，未发现 MongoDB 依赖。未改扫描策略或归类为风险消失。
+- `blocked`　只在合成环境核对。旧页面仍可能运行未改代码。未观察日常安装、真实站点、真实凭据或实际提供商，不能由上述复现推断发生过外泄。操作和回退见[版本说明](../changelog/v0.65.4.md)。
 
 ## 2026-12-26 v0.65.3 交付
 

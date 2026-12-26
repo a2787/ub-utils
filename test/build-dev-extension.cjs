@@ -199,10 +199,8 @@ const isolatedBridge = String.raw`(() => {
   function normalizeLoopbackAIUrl(value) {
     try {
       const url = new URL(String(value || ''));
-      if (url.protocol !== 'http:' || url.username || url.password || url.hash
+      if (url.protocol !== 'http:' || url.username || url.password || /[?#]/.test(url.href)
         || !['localhost', '127.0.0.1', '[::1]'].includes(String(url.hostname || '').toLowerCase())) return '';
-      url.search = '';
-      url.hash = '';
       return url.href;
     } catch (error) { return ''; }
   }
@@ -212,9 +210,7 @@ const isolatedBridge = String.raw`(() => {
       const host = String(url.hostname || '').toLowerCase();
       const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(host);
       if ((url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback))
-        || url.username || url.password || url.hash) return '';
-      url.search = '';
-      url.hash = '';
+        || url.username || url.password || /[?#]/.test(url.href)) return '';
       return url.href;
     } catch (error) { return ''; }
   }
@@ -395,7 +391,7 @@ const isolatedBridge = String.raw`(() => {
       && (!message.headers || Object.keys(message.headers).length === 0)) {
       return { url, method, headers: {}, body: undefined, timeout: 15000 };
     }
-    const aiUrl = normalizeLoopbackAIUrl(message && message.url);
+    const aiUrl = message && message.type === 'direct-ai' ? '' : normalizeLoopbackAIUrl(message && message.url);
     const headers = normalizeAIHeaders(message && message.headers);
     if (method === 'POST' && aiUrl && headers && isAllowedAIRequestData(message && message.data)) {
       return { url: aiUrl, method, headers, body: message.data, timeout: MAX_AI_REQUEST_TIMEOUT_MS };
@@ -558,10 +554,8 @@ const serviceWorker = String.raw`(() => {
   function normalizeLoopbackUrl(value) {
     try {
       const url = new URL(String(value || ''));
-      if (url.protocol !== 'http:' || url.username || url.password || url.hash
+      if (url.protocol !== 'http:' || url.username || url.password || /[?#]/.test(url.href)
         || !['localhost', '127.0.0.1', '[::1]'].includes(String(url.hostname || '').toLowerCase())) return '';
-      url.search = '';
-      url.hash = '';
       return url.href;
     } catch (error) { return ''; }
   }
@@ -783,7 +777,7 @@ const serviceWorker = String.raw`(() => {
     const timeout = Math.max(1000, Math.min(Number(message.timeout) || request.timeout, request.timeout));
     const timeoutId = setTimeout(() => { state.timedOut = true; controller.abort('timeout'); }, timeout);
     const fetchOptions = { method: request.method, credentials: 'omit', headers: request.headers, signal: controller.signal };
-    if (request.body !== undefined) fetchOptions.body = request.body;
+    if (request.body !== undefined) { fetchOptions.body = request.body; fetchOptions.redirect = 'error'; }
     fetch(request.url, fetchOptions)
       .then(async (response) => {
         const responseText = await response.text();
@@ -903,10 +897,8 @@ const mainBridge = String.raw`(() => {
   function normalizeLoopbackAIUrl(value) {
     try {
       const url = new URL(String(value || ''));
-      if (url.protocol !== 'http:' || url.username || url.password || url.hash
+      if (url.protocol !== 'http:' || url.username || url.password || /[?#]/.test(url.href)
         || !['localhost', '127.0.0.1', '[::1]'].includes(String(url.hostname || '').toLowerCase())) return '';
-      url.search = '';
-      url.hash = '';
       return url.href;
     } catch (error) { return ''; }
   }
@@ -916,9 +908,7 @@ const mainBridge = String.raw`(() => {
       const host = String(url.hostname || '').toLowerCase();
       const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(host);
       if ((url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback))
-        || url.username || url.password || url.hash) return '';
-      url.search = '';
-      url.hash = '';
+        || url.username || url.password || /[?#]/.test(url.href)) return '';
       return url.href;
     } catch (error) { return ''; }
   }
@@ -1099,7 +1089,7 @@ const mainBridge = String.raw`(() => {
       && (!details.headers || Object.keys(details.headers).length === 0)) {
       return { url, method, headers: {}, data: undefined };
     }
-    const aiUrl = normalizeLoopbackAIUrl(details && details.url);
+    const aiUrl = details && details.__obTransport === 'direct' ? '' : normalizeLoopbackAIUrl(details && details.url);
     const headers = normalizeAIHeaders(details && details.headers);
     if (method === 'POST' && aiUrl && headers && isAllowedAIRequestData(details && details.data)) {
       return { url: aiUrl, method, headers, data: details.data };

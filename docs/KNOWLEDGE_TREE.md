@@ -77,6 +77,7 @@ AGENTS.md
 ├── CHANGELOG.md                           ← 当前版本短摘要与历史入口
 └── docs/changelog/
     ├── INDEX.md                           ← 版本条目路由
+    ├── v0.65.4.md                         ← 设备 Key 与换址
     ├── v0.65.3.md                         ← 分句出处及弹幕指向
     ├── v0.65.0.md 至 v0.65.2.md            ← 引文、反馈与单次语境复核
     ├── v0.64.1.md 及更早版本              ← 按 INDEX.md 路由，保留原始证据

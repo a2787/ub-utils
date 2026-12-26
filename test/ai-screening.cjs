@@ -18,7 +18,7 @@ const LOCAL_VERSION = (USERSCRIPT.match(/\/\/\s*@version\s+([\d.]+)/) || [, '0.0
 const PROVIDER_URL = 'http://127.0.0.1:4000/v1/chat/completions';
 
 const SHIM = `
-window.__gm = { 'omniblock:ai-direct-config:v1': JSON.stringify({ version: 1, apiKey: 'synthetic-direct-key' }), 'omniblock:data:v1': JSON.stringify({
+window.__gm = { 'omniblock:ai-direct-config:v1': JSON.stringify({ version: 2, providerUrl: '${PROVIDER_URL}', boundKey: 'synthetic-direct-key' }), 'omniblock:data:v1': JSON.stringify({
   version: 1, persons: {}, settings: {
     enabled: true, hideMode: 'collapse', showHoverButton: true, showQuickBlock: false,
     showBulkBlock: true, localBackupEnabled: false, logEnabled: true,
@@ -404,7 +404,7 @@ async function checkMixedUndo(page, mode) {
     && !USERSCRIPT.includes('仅分析前')) {
     report.pass.push('AI-10 分析加载态显示分批进度，不再把单批上限误报为全页截断');
   } else report.fail.push('AI-10 分析加载态未切换到全量分批文案');
-  const directMainlineReady = USERSCRIPT.includes('function readAIDirectKey()')
+  const directMainlineReady = USERSCRIPT.includes('function readAIDirectKey(') && USERSCRIPT.includes('readAIDirectKey(url)')
     && USERSCRIPT.includes("headers.Authorization = 'Bearer ' + apiKey")
     && USERSCRIPT.includes('providerConfigured: !!transport.url')
     && USERSCRIPT.includes('API Key 只保存在当前设备的 Tampermonkey GM 存储');
@@ -717,6 +717,7 @@ async function checkMixedUndo(page, mode) {
   }));
   if (/只允许 HTTPS.*loopback HTTP/.test(rejectedGateway.text || '') && !rejectedGateway.saved) report.pass.push('AI-7 非 HTTPS/loopback API 地址被拒绝，设置不会保存');
   else report.fail.push('AI-7 API 地址边界未生效：' + JSON.stringify(rejectedGateway));
+  await page.locator('#ob-ai-provider-url').fill(PROVIDER_URL);
   await page.locator('#ob-ai-page-rule').fill('不许拉踩');
   await page.locator('#ob-ai-analyze').click();
   await page.waitForSelector('#ob-ai-review', { timeout: 5000 }).catch(() => {});

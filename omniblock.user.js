@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          本地内容过滤增强
 // @namespace     https://github.com/a2787/ub-utils
-// @version       0.65.3
+// @version       0.65.4
 // @description   一个浏览器本地内容过滤用户脚本，可按用户隐藏其内容，并可通过用户配置的 API 直接进行 AI 建议筛选和受控事实核查。
 // @match         *://*.bilibili.com/*
 // @match         *://*.weibo.com/*
@@ -62,7 +62,7 @@
   // 从而各自创建 observer、定时器和 UI。starting 与 active 共用同一把锁，
   // 只有第一份实例允许继续等待初始化。
   const RUNTIME_GUARD_KEY = '__OB_RUNTIME_GUARD__';
-  const RUNTIME_BUILD = '0.65.3-whole-clause';
+  const RUNTIME_BUILD = '0.65.4-bound-endpoint';
   const RUNTIME_VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version)
     ? String(GM_info.script.version) : 'unknown';
   const activeRuntime = window[RUNTIME_GUARD_KEY];
@@ -834,7 +834,7 @@
       const host = String(url.hostname || '').toLowerCase();
       const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(host);
       if ((url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback))
-        || url.username || url.password || url.search || url.hash) return '';
+        || url.username || url.password || /[?#]/.test(url.href)) return '';
       return url.href;
     } catch (e) { return ''; }
   }
@@ -856,32 +856,35 @@
       .slice(0, AI_DIRECT_KEY_MAX_LENGTH);
   }
 
-  function readAIDirectKey() {
+  // 只有明确保存的完整地址才有权使用这把 Key。旧格式不猜归属，不自动改写。
+  function readAIDeviceConfig() {
+    try { return GM_getValue(AI_DIRECT_CONFIG_KEY, ''); } catch (e) { return null; }
+  }
+
+  function readAIDirectKey(url = aiTransportConfig().url) {
+    if (!url || url !== aiTransportConfig().url || Store.hasUnconfirmedWrites()) return '';
     try {
-      let raw = GM_getValue(AI_DIRECT_CONFIG_KEY, '');
-      if (typeof raw === 'string') {
-        try {
-          const parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === 'object') raw = parsed;
-        } catch (e) {}
-      }
-      if (raw && typeof raw === 'object') return normalizeAIDirectKey(raw.apiKey);
-      return normalizeAIDirectKey(raw);
+      const raw = readAIDeviceConfig();
+      const data = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (!data || data.version !== 2 || data.providerUrl !== url || typeof data.boundKey !== 'string') return '';
+      const key = normalizeAIDirectKey(data.boundKey);
+      return key.length >= 8 && key === data.boundKey ? key : '';
     } catch (e) { return ''; }
   }
 
   function writeAIDirectKey(value) {
-    const key = normalizeAIDirectKey(value);
+    if (isExtensionRuntime() || readAIDeviceConfig() === null) return false;
     try {
-      if (!key) {
+      if (value === '') {
         if (typeof GM_deleteValue === 'function') GM_deleteValue(AI_DIRECT_CONFIG_KEY);
         else GM_setValue(AI_DIRECT_CONFIG_KEY, '');
-      } else {
-        // 用对象包住密钥，和普通 Store JSON 保持不同键；任何导出/同步
-        // 只读取 Store/PromptSystem 的公开状态，不会碰到这里。
-        GM_setValue(AI_DIRECT_CONFIG_KEY, JSON.stringify({ version: 1, apiKey: key }));
+        return readAIDeviceConfig() === '';
       }
-      return true;
+      const providerUrl = aiTransportConfig().url, boundKey = normalizeAIDirectKey(value);
+      if (!providerUrl || boundKey.length < 8 || boundKey !== value || Store.historyState() !== 'current') return false;
+      // 不沿用 apiKey 字段，已打开的旧版和降级脚本也读不到新写入的值。
+      GM_setValue(AI_DIRECT_CONFIG_KEY, JSON.stringify({ version: 2, providerUrl, boundKey }));
+      return readAIDirectKey(providerUrl) === boundKey;
     } catch (e) { return false; }
   }
 
@@ -19031,16 +19034,11 @@
     };
 
     function factRetrievalSnapshot() {
+      const { requested, cacheHits, checked, deferred, errors, lastAt } = factMetrics;
       return {
         mode: normalizeAIFactRetrievalMode(Store.getSetting('aiFactRetrievalMode')),
         configured: !!normalizeAIFactRetrievalUrl(Store.getSetting('aiFactRetrievalUrl')),
-        requested: factMetrics.requested,
-        cacheHits: factMetrics.cacheHits,
-        checked: factMetrics.checked,
-        deferred: factMetrics.deferred,
-        errors: factMetrics.errors,
-        lastAt: factMetrics.lastAt,
-        cacheSize: factCache.size,
+        requested, cacheHits, checked, deferred, errors, lastAt, cacheSize: factCache.size,
       };
     }
 
@@ -19702,7 +19700,7 @@
       return prefix + '服务请求失败';
     }
 
-    function requestJSON(url, body, timeout, label = 'AI API', transport = 'direct') {
+    function requestJSON(url, body, timeout, label, transport, records) {
       let request = null;
       let settled = false;
       let timer = 0;
@@ -19732,9 +19730,11 @@
           finish(reject, new Error('GM_xmlhttpRequest unavailable'));
           return;
         }
-        const apiKey = transport === 'direct' && !isFormalExtensionRuntime() ? readAIDirectKey() : '';
-        if (transport === 'direct' && !isFormalExtensionRuntime() && apiKey.length < 8) {
-          finish(reject, new Error('direct-ai-key-missing'));
+        const direct = transport === 'direct', device = direct && !isFormalExtensionRuntime();
+        const apiKey = device ? readAIDirectKey(url) : '';
+        if (direct ? !url || url !== aiTransportConfig().url || (device && (!apiKey || Store.historyState() !== 'current'))
+          : transport !== 'fact' || !url || normalizeAIFactRetrievalUrl(url) !== url) {
+          finish(reject, new Error(direct ? 'direct-ai-key-missing' : 'fact-endpoint-invalid'));
           return;
         }
         // GM_xmlhttpRequest normally invokes ontimeout, but an unavailable or
@@ -19745,13 +19745,13 @@
           const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
           // 正式 MV3 实验路径由 service worker 根据设备配置补 Key；普通
           // Tampermonkey 则由 GM 存储直接读取，Key 只存在本次请求的内存变量。
-          if (transport === 'direct' && !isFormalExtensionRuntime()) headers.Authorization = 'Bearer ' + apiKey;
+          if (device) headers.Authorization = 'Bearer ' + apiKey;
           request = GM_xmlhttpRequest({
             method: 'POST',
             url,
             data: JSON.stringify(body),
             headers,
-            __obTransport: 'direct',
+            __obTransport: transport, redirect: 'error',
             timeout: timeoutMs,
             anonymous: true,
             onload(response) {
@@ -19770,6 +19770,7 @@
             onerror(error) { if (!aborting) finish(reject, new Error(aiRequestErrorMessage(error, label === 'AI API' ? 'AI' : label))); },
             ontimeout() { if (!aborting) finish(reject, new Error(label + '请求超时')); },
           });
+          if (records != null) recordAIUsage(records, payloadChars(body));
         } catch (error) { finish(reject, error); }
       });
       return {
@@ -19827,7 +19828,7 @@
           claims: pending.map((item) => ({ id: item.id, text: item.query, language: 'zh-CN' })),
         };
         factMetrics.requested += pending.length;
-        const request = requestJSON(url, body, AI_FACT_REQUEST_TIMEOUT_MS, '事实核查');
+        const request = requestJSON(url, body, AI_FACT_REQUEST_TIMEOUT_MS, '事实核查', 'fact');
         activeRequest = request;
         try {
           const response = await request.promise;
@@ -21057,8 +21058,7 @@
           async function requestWithRetry(payload, label, recordCount) {
             for (let attempt = 0; ; attempt++) {
               // 每次真实发出的请求（含重试）都计入本机用量；字符数按实际请求体计。
-              recordAIUsage(recordCount || 0, payloadChars(payload));
-              const request = requestJSON(transport.url, payload, AI_REQUEST_TIMEOUT_MS, label, 'direct');
+              const request = requestJSON(transport.url, payload, AI_REQUEST_TIMEOUT_MS, label, 'direct', recordCount || 0);
               activeRequest = request;
               const startedAt = monotonicNow();
               try {
@@ -21410,7 +21410,7 @@
     async function testConnection() {
       const url = normalizeAIProviderUrl(Store.getSetting('aiProviderUrl'));
       if (!url) return { ok: false, error: '请先保存有效的 AI API 地址（HTTPS；本机测试可用 loopback HTTP）' };
-      if (!isFormalExtensionRuntime() && readAIDirectKey().length < 8) return { ok: false, error: '尚未设置本机 Key，请先点“设置/更换本机 Key”' };
+      if (!isFormalExtensionRuntime() && readAIDirectKey().length < 8) return { ok: false, error: '此地址没有可用的本机 Key，请核对地址后点“设置/更换本机 Key”' };
       const model = normalizeAIModel(Store.getSetting('aiProviderModel'));
       if (!model) return { ok: false, error: '请先填写模型名（例如 deepseek-chat）' };
       const startedAt = monotonicNow();
@@ -21436,8 +21436,7 @@
     async function requestDirectJSON(url, payload, timeoutMs, label) {
       const requestLabel = String(label || 'AI 归纳');
       const attempt = async () => {
-        recordAIUsage(0, payloadChars(payload));
-        const request = requestJSON(url, payload, timeoutMs, requestLabel, 'direct');
+        const request = requestJSON(url, payload, timeoutMs, requestLabel, 'direct', 0);
         return await request.promise;
       };
       try {
@@ -22133,7 +22132,7 @@
     };
     const providerNote = (status) => {
       if (!status || !status.providerConfigured) return '尚未配置有效的 AI API 地址。';
-      if (!status.keyConfigured && !isFormalExtensionRuntime()) return 'API 地址已保存，但当前设备还没有 Key。';
+      if (!status.keyConfigured && !isFormalExtensionRuntime()) return '此地址没有可用的本机 Key，请核对后设置。';
       if (status.state !== 'error') return '当前直接使用已配置的 AI API；Key 不会进入页面数据、导出或同步包。';
       const error = String(status.lastError || '');
       if (error.includes('浏览器开发扩展桥接不可用')) {
@@ -22356,43 +22355,43 @@
         + (state.storageError ? ' · ' + state.storageError : '');
     };
 
-    const enabled = query('#ob-ai-enabled');
-    const providerUrlInput = query('#ob-ai-provider-url');
-    const providerModelInput = query('#ob-ai-provider-model');
-    const keyStatus = query('#ob-ai-key-status');
-    const factModeInput = query('#ob-ai-fact-mode');
-    const factUrlInput = query('#ob-ai-fact-url');
-    const ruleInput = query('#ob-ai-rule');
-    const analyze = query('#ob-ai-analyze');
-    const cancel = query('#ob-ai-cancel');
+    const enabled = query('#ob-ai-enabled'), analyze = query('#ob-ai-analyze'), cancel = query('#ob-ai-cancel');
+    const providerUrlInput = query('#ob-ai-provider-url'), providerModelInput = query('#ob-ai-provider-model');
+    const keyStatus = query('#ob-ai-key-status'), ruleInput = query('#ob-ai-rule');
+    const factModeInput = query('#ob-ai-fact-mode'), factUrlInput = query('#ob-ai-fact-url');
     const profileObjective = query('#ob-ai-profile-objective');
-    const profileBlock = query('#ob-ai-profile-block');
-    const profileAllow = query('#ob-ai-profile-allow');
+    const profileBlock = query('#ob-ai-profile-block'), profileAllow = query('#ob-ai-profile-allow');
+    const autoInput = query('#ob-ai-auto'), autoCommentsInput = query('#ob-ai-auto-comments-only');
     const settings = Store.settings();
     enabled.checked = settings.aiEnabled === true;
-    const autoInput = query('#ob-ai-auto');
-    const autoCommentsInput = query('#ob-ai-auto-comments-only');
     const syncAutoInput = () => {
-      if (autoInput) {
-        autoInput.checked = Store.getSetting('aiAutoAnalyze') === true;
-        const unlocked = Store.getSetting('aiEnabled') === true;
-        autoInput.disabled = !unlocked;
-        autoInput.title = unlocked ? '' : '先启用 AI 智能屏蔽，才能开启自动分析';
-      }
-      if (autoCommentsInput) {
-        autoCommentsInput.checked = Store.getSetting('aiAutoCommentsOnly') === true;
-        const unlocked = Store.getSetting('aiEnabled') === true;
-        autoCommentsInput.disabled = !unlocked;
-        autoCommentsInput.title = unlocked ? '' : '先启用 AI 智能屏蔽，才能调整自动分析范围';
-      }
+      const unlocked = Store.getSetting('aiEnabled') === true;
+      const sync = (input, key, action) => {
+        if (!input) return;
+        input.checked = Store.getSetting(key) === true;
+        input.disabled = !unlocked;
+        input.title = unlocked ? '' : '先启用 AI 智能屏蔽，才能' + action;
+      };
+      sync(autoInput, 'aiAutoAnalyze', '开启自动分析');
+      sync(autoCommentsInput, 'aiAutoCommentsOnly', '调整自动分析范围');
     };
     syncAutoInput();
     if (providerUrlInput) providerUrlInput.value = settings.aiProviderUrl || '';
     if (providerModelInput) providerModelInput.value = settings.aiProviderModel || '';
+    const savedEndpoint = () => normalizeAIProviderUrl(providerUrlInput.value) === aiTransportConfig().url;
+    const savedProvider = () => savedEndpoint() && normalizeAIModel(providerModelInput.value) === aiTransportConfig().model;
     const refreshKeyStatus = () => {
       if (!keyStatus) return;
-      keyStatus.textContent = AI.apiKeyConfigured() ? '本机 Key 已设置（不会同步）' : '尚未设置本机 Key';
-      keyStatus.dataset.configured = AI.apiKeyConfigured() ? '1' : '0';
+      const ready = savedEndpoint() && AI.apiKeyConfigured();
+      keyStatus.dataset.configured = ready ? '1' : '0';
+      keyStatus.textContent = isFormalExtensionRuntime() ? 'Key 请在扩展设置中管理。'
+        : isExtensionRuntime() ? '开发扩展不支持本机 Key。'
+        : !savedEndpoint() ? '请先保存 API 设置，再为该地址设置本机 Key。'
+        : ready ? '本机 Key 已绑定此地址（不会同步）'
+        : readAIDeviceConfig() ? '旧 Key 或地址不符。核对地址后请重新设置本机 Key。' : '尚未设置本机 Key';
+    };
+    providerUrlInput.oninput = providerModelInput.oninput = () => {
+      refreshKeyStatus(); query('#ob-ai-test-status').textContent = '';
     };
     refreshKeyStatus();
     if (factModeInput) factModeInput.value = normalizeAIFactRetrievalMode(settings.aiFactRetrievalMode);
@@ -22402,52 +22401,54 @@
       analyze.textContent = '加载并分析本页';
       analyze.title = '自动加载抖音评论和当前视频弹幕，再分析实际观察到的全部内容';
     }
-    const stopAIWatch = AI.onChange(refreshStatus);
+    const stopAIWatch = AI.onChange(() => { refreshKeyStatus(); refreshStatus(); });
     const stopPromptWatch = AI.prompt.onChange(() => { refreshPromptProfile(); refreshStatus(); });
-    enabled.onchange = (event) => {
-      const value = !!event.target.checked;
-      Store.setSetting('aiEnabled', value);
-      EventLog.record('settings.ai-enabled.toggle', { enabled: value }, { immediate: true });
-      syncAutoInput();
-      refreshStatus();
+    const bindSetting = (input, key, action) => {
+      if (input) input.onchange = () => {
+        Store.setSetting(key, input.checked);
+        EventLog.record(action, { enabled: input.checked }, { immediate: true });
+        if (input === enabled) syncAutoInput();
+        refreshStatus();
+      };
     };
-    if (autoInput) autoInput.onchange = (event) => {
-      const value = !!event.target.checked;
-      Store.setSetting('aiAutoAnalyze', value);
-      EventLog.record('settings.ai-auto.toggle', { enabled: value }, { immediate: true });
-      refreshStatus();
-    };
-    if (autoCommentsInput) autoCommentsInput.onchange = (event) => {
-      const value = !!event.target.checked;
-      Store.setSetting('aiAutoCommentsOnly', value);
-      EventLog.record('settings.ai-auto-comments-only.toggle', { enabled: value }, { immediate: true });
-      refreshStatus();
-    };
-    query('#ob-ai-save').onclick = () => {
+    bindSetting(enabled, 'aiEnabled', 'settings.ai-enabled.toggle');
+    bindSetting(autoInput, 'aiAutoAnalyze', 'settings.ai-auto.toggle');
+    bindSetting(autoCommentsInput, 'aiAutoCommentsOnly', 'settings.ai-auto-comments-only.toggle');
+    const saveProvider = statusEl => {
       const providerUrl = String(providerUrlInput && providerUrlInput.value || '').trim();
       if (!AI.validateProviderUrl(providerUrl)) {
-        const statusEl = query('#ob-ai-status');
         if (statusEl) { statusEl.dataset.state = 'error'; statusEl.textContent = 'AI API 地址只允许 HTTPS（本机测试可使用 loopback HTTP），且不能包含账号、密码、查询参数或片段。'; }
-        return;
+        return false;
       }
       Store.setSetting('aiMode', 'direct');
       Store.setSetting('aiProviderUrl', providerUrl);
       Store.setSetting('aiProviderModel', normalizeAIModel(providerModelInput && providerModelInput.value));
+      refreshKeyStatus();
+      if (!Store.hasUnconfirmedWrites() && savedProvider()) return true;
+      if (statusEl) { statusEl.dataset.state = 'error'; statusEl.textContent = 'API 设置尚未保存，请先检查存储。'; }
+      return false;
+    };
+    query('#ob-ai-save').onclick = () => {
+      if (!saveProvider(query('#ob-ai-status'))) return;
       EventLog.record('settings.ai-provider.save', { modelPresent: !!normalizeAIModel(providerModelInput && providerModelInput.value), keyConfigured: AI.apiKeyConfigured() }, { immediate: true });
       refreshStatus(); showToast('AI API 设置已保存');
     };
     query('#ob-ai-set-key').onclick = () => {
-      if (typeof window.prompt !== 'function') { showToast('当前浏览器不支持安全输入 API Key'); return; }
-      const value = window.prompt('请输入当前设备的 AI API Key。它只写入本机 Tampermonkey 存储，不会进入页面数据或同步包：', '');
+      if (isExtensionRuntime()) { showToast(keyStatus.textContent); return; }
+      const url = aiTransportConfig().url;
+      if (!url || !savedEndpoint() || Store.hasUnconfirmedWrites()) { showToast('请先保存并核对 API 地址'); return; }
+      if (typeof window.prompt !== 'function') { showToast('当前浏览器不支持输入 API Key'); return; }
+      const value = window.prompt('仅用于以下地址。请逐字核对后输入本机 API Key，保存将替换原有 Key。\n' + url, '');
       if (value === null) return;
-      const key = normalizeAIDirectKey(value);
-      if (key.length < 8) { showToast('API Key 至少需要 8 个字符；未保存'); return; }
+      const key = value.trim();
+      if (url !== aiTransportConfig().url || !savedEndpoint()) { showToast('地址已变化，未保存'); return; }
+      if (key.length < 8 || key !== normalizeAIDirectKey(key)) { showToast('API Key 需 8 至 512 个字符且不能含换行'); return; }
       if (!AI.setApiKey(key)) { showToast('API Key 保存失败'); return; }
       refreshKeyStatus(); refreshStatus(); showToast('本机 API Key 已保存');
     };
     query('#ob-ai-clear-key').onclick = () => {
-      if (!AI.apiKeyConfigured()) { showToast('当前没有已保存的本机 Key'); return; }
-      if (typeof window.confirm === 'function' && !window.confirm('清除当前设备的 AI API Key？之后需要重新输入才能分析。')) return;
+      if (!readAIDeviceConfig()) { showToast('当前没有已保存的本机 Key'); return; }
+      if (typeof window.confirm !== 'function' || !window.confirm('清除当前设备保存的 Key（包括旧版或其他地址的 Key）？之后需要重新输入。')) return;
       if (!AI.clearApiKey()) { showToast('本机 API Key 清除失败'); return; }
       refreshKeyStatus(); refreshStatus(); showToast('本机 API Key 已清除');
     };
@@ -22455,21 +22456,14 @@
     const testStatus = query('#ob-ai-test-status');
     if (testButton) testButton.onclick = async () => {
       // 测试前先落盘当前输入，避免“保存过的配置”与输入框不一致导致误报。
-      const providerUrl = String(providerUrlInput && providerUrlInput.value || '').trim();
-      if (!AI.validateProviderUrl(providerUrl)) {
-        if (testStatus) { testStatus.dataset.state = 'error'; testStatus.textContent = 'AI API 地址只允许 HTTPS（本机测试可使用 loopback HTTP），且不能包含账号、密码、查询参数或片段。'; }
-        return;
-      }
-      Store.setSetting('aiMode', 'direct');
-      Store.setSetting('aiProviderUrl', providerUrl);
-      Store.setSetting('aiProviderModel', normalizeAIModel(providerModelInput && providerModelInput.value));
+      if (!saveProvider(testStatus)) return;
       if (testStatus) { testStatus.dataset.state = ''; testStatus.textContent = '正在发送测试请求（最多 15 秒）…'; }
       testButton.disabled = true;
       let result;
       try { result = await AI.testConnection(); }
       finally { testButton.disabled = false; }
       EventLog.record('settings.ai-connection.test', { ok: !!(result && result.ok) }, { immediate: true });
-      if (testStatus) {
+      if (testStatus && savedProvider()) {
         testStatus.dataset.state = result && result.ok ? 'ok' : 'error';
         testStatus.textContent = result && result.ok
           ? '连接成功：' + result.model + ' 返回正常（' + Math.round(result.latencyMs) + 'ms）'
@@ -22543,6 +22537,7 @@
     });
     if (cancel) cancel.onclick = () => AI.cancel('user');
     analyze.onclick = async () => {
+      if (!savedProvider()) { showToast('请先保存 API 地址和模型名'); return; }
       const pageRule = String(query('#ob-ai-page-rule').value || '').trim();
       if (!Store.getSetting('aiEnabled')) { showToast('请先勾选“启用 AI 智能屏蔽”'); return; }
       analyze.disabled = true;

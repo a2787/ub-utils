@@ -28,10 +28,9 @@ GM 存储，设备 API Key 使用独立的 GM 存储键。`extension/` 只保留
 
 ### AI 直连与账户级客户端加密同步
 
-AI 只有 `direct` 模式：用户在设置中填写 OpenAI-compatible API 地址和模型名，再通过“设置/更换本机 Key”
-写入设备本地 GM 存储。请求由 Tampermonkey 的 `GM_xmlhttpRequest` 发出，Key 只放在请求的
-`Authorization` 头，不进入页面对象、请求正文、导出文件或同步文档。地址必须是 HTTPS；仅 loopback
-地址允许 HTTP。没有有效配置、Key、网络或 HTTP 错误时，AI 给出失败状态，不偷偷改走其他传输方式。
+AI 直连通过 `GM_xmlhttpRequest` 发出。HTTPS（本机允许 HTTP），每次请求和重试校验规范化完整地址。
+独立 GM 记录 v2 的 `boundKey` 仅用于所绑定地址的 `Authorization` 头。旧格式要求重新输入，禁自动改绑。
+核查请求单走 fact，不带模型 Key。两种请求均指定 `redirect: error`，失败不切换服务。
 
 同步范围是名单/规范身份、可同步设置、AI 提示词个性化和反馈账本。userscript 使用
 `sync/sync-core.js` 的按记录拆分文档；每个记录带设备 ID + Lamport counter，删除以墓碑保留，合并按时钟、

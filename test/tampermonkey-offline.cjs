@@ -1,5 +1,5 @@
 'use strict';
-// OB-AI-034 | structure regression。所有页面及名单均为人工合成。无参从 v0.65.2 升级，--scoped 从 v0.65.1 升级，--discussion 从 v0.65.0 升级，
+// OB-AI-034 | structure regression。所有页面及名单均为人工合成。无参从 v0.65.3 升级，--evidence 从 v0.65.2 升级，--scoped 从 v0.65.1 升级，--discussion 从 v0.65.0 升级，
 // --previous 从 v0.64.1 升级，--legacy 从 v0.64.0 升级，--clean 单独验证候选首装。
 // 只接受显式指定的可信 TM 解包程序。每轮新建临时配置，不接入已有浏览器，不清理现场。
 const assert = require('node:assert/strict');
@@ -133,21 +133,63 @@ async function run() {
       }
       throw Error('名单数量未达到 ' + n);
     }
+    // OB-AI-045。仅在隔离的合成页按真实设置流程写入一次无效假值。禁止调用外部服务。
+    async function deviceKey(p, legacySetup) {
+      const A = 'https://fixture.test/v1/chat', B = A + '/other';
+      await click(p, '#ob-open-ai-settings');
+      const q = name => p.locator('#ob-content-manager #ob-ai-' + name);
+      const change = async url => {
+        await q('provider-url').evaluate((input, target) => { input.value = target; input.dispatchEvent(new Event('input')); }, url);
+        await q('save').evaluate(button => button.click());
+      };
+      const bind = async () => {
+        let prompted = false;
+        const handle = async dialog => {
+          prompted = dialog.type() === 'prompt' && (legacySetup || dialog.message().includes(A));
+          await dialog.accept('synthetic-device-only');
+        };
+        p.once('dialog', handle);
+        await q('set-key').evaluate(button => button.click());
+        p.off('dialog', handle);
+        assert.ok(prompted && await q('key-status').getAttribute('data-configured') === '1', 'Key 设置未确认完整地址');
+      };
+      if (legacySetup || clean) await change(A);
+      else {
+        assert.equal(await q('provider-url').inputValue(), A);
+        assert.match(await q('key-status').innerText(), /重新|重设/);
+      }
+      await bind();
+      if (!legacySetup) {
+        await change(B);
+        assert.equal(await q('key-status').getAttribute('data-configured'), '0');
+        await q('test-connection').evaluate(button => button.click());
+        await p.waitForFunction(() => document.querySelector('#ob-ai-test-status')?.dataset.state === 'error');
+        assert.match(await q('test-status').textContent(), /Key/);
+        await change(A);
+        assert.equal(await q('key-status').getAttribute('data-configured'), '1');
+      }
+      await click(p, '#ob-content-manager .ob-content-close');
+    }
     if (clean) {
       await install(src);
       const p = await visit('clean'); await list(p, 0);
       assert.equal(await p.locator(undo).count(), 0);
+      await deviceKey(p, false);
     } else {
       await install(old);
       const initial = await visit('old');
       await click(initial, '#comment-111 .ob-quick');
       assert.match(await list(initial, 1), /Alice/);
+      if (base.version === '0.65.3') await deviceKey(initial, true);
       await initial.waitForTimeout(300); await initial.close();
       await install(src);
       const a = await visit('a'), b = await visit('b');
       for (const p of [a, b]) {
         assert.match(await list(p, 1), /Alice/);
         assert.equal(await p.locator(undo).count(), inherited); await close(p);
+      }
+      if (base.version === '0.65.3') {
+        await click(a, '#ob-gear'); await deviceKey(a, false); await close(a);
       }
       await click(a, '#comment-222 .ob-quick');
       assert.match(await list(b, 2), /Bob/);
@@ -179,6 +221,6 @@ async function run() {
     }
   } finally { await ctx.close(); }
   assert.equal(unexpected, 0, '存在未预期的页面异常');
-  console.log('structure regression', version, base ? base.version + ' -> ' + ver : ver, clean ? '首装' : '升级、跨页撤销、快照、失败重试及重载', '旧版首次启动异常数', oldFailure);
+  console.log('structure regression', version, base ? base.version + ' -> ' + ver : ver, clean ? '首装' : '升级、跨页撤销、快照、失败重试及重载', '旧版首次启动异常数', oldFailure, (clean || base.version === '0.65.3') ? '假 Key 重设与换址拒绝' : '');
 }
 run().catch(e => { console.error((e.code !== 'ERR_ASSERTION' && e.code) || e.message.split('\n')[0]); process.exitCode = 1; });

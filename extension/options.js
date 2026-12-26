@@ -43,6 +43,8 @@
     if (code === 'auth') return '登录已失效或账户信息不正确，请重新登录。';
     if (code === 'crypto') return '无法解密云端数据；请确认两台设备使用的是同一个同步口令。';
     if (code === 'conflict') return '云端并发冲突超过重试上限，请稍后再次同步。';
+    if (code === 'direct-ai-data-invalid') return '读取本机设置失败，未更换地址或 Key。请先核对名单和设置。';
+    if (code === 'direct-ai-key-required') return '新地址或旧版配置需要重新输入 Key。原配置未改动。';
     if (code === 'direct-ai-config-invalid') return 'API 地址或 Key 无效；请检查后重试。';
     if (code === 'direct-ai-host-permission-required') return '浏览器没有授予该 API 域名权限，请重新保存并允许访问。';
     return String(error && error.message || error || '操作失败');
@@ -133,7 +135,7 @@
       element('provider-url').value = config.providerUrl || '';
       element('provider-model').value = config.model || '';
       setStatus('provider-status', '当前设备已配置直连 Key（Key 本身不会显示）。', 'success');
-    } else setStatus('provider-status', '当前设备尚未配置直连 Key。');
+    } else setStatus('provider-status', config?.reenter ? '旧版 Key 已暂停，请核对地址并重新输入。' : '当前设备尚未配置直连 Key。');
     const auth = await authState();
     if (auth) {
       element('sync-endpoint').value = auth.endpoint || '';
@@ -149,29 +151,14 @@
     const model = element('provider-model').value.trim();
     const apiKey = element('provider-key').value.trim();
     try {
-      const normalized = Sync.normalizeEndpoint(endpoint);
-      // Provider URL has the same transport safety boundary as the service worker;
-      // the actual final validation and secret write remain inside the worker.
-      if (!normalized && !/^https:\/\//i.test(endpoint) && !/^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?\//i.test(endpoint)) throw new Error('API 地址必须是 HTTPS；本机测试可使用 loopback HTTP');
-      await requestOriginPermission(normalized || endpoint);
+      let target;
+      try { target = new URL(endpoint); } catch { throw new Error('请填写完整的 API 地址。'); }
+      const local = ['localhost', '127.0.0.1', '[::1]'].includes(target.hostname);
+      if ((target.protocol !== 'https:' && !(local && target.protocol === 'http:'))
+        || target.username || target.password || /[?#]/.test(target.href)) throw new Error('请核对 HTTPS 地址，移除账号、密码、查询和片段。');
+      await requestOriginPermission(target.href);
       const result = await sendMessage({ type: 'omniblock-device-config:set', providerUrl: endpoint, model, apiKey, keepExisting: !apiKey });
       if (!result || !result.ok) throw Object.assign(new Error(result && result.error || '设备直连配置保存失败'), { code: result && result.error });
-      const current = await currentState();
-      const providerUrl = result.config && result.config.providerUrl || normalized || endpoint;
-      const providerModel = result.config && result.config.model || model;
-      const nextState = {
-        ...current.state,
-        data: {
-          ...current.state.data,
-          settings: {
-            ...current.state.data.settings,
-            aiMode: 'direct',
-            aiProviderUrl: providerUrl,
-            aiProviderModel: providerModel,
-          },
-        },
-      };
-      await setStorage(Sync.storageFromState(nextState));
       element('provider-key').value = '';
       setStatus('provider-status', '已保存并启用当前设备直连配置。Key 只存在 service worker 的扩展存储。', 'success');
     } catch (error) { setStatus('provider-status', errorMessage(error), 'error'); }
@@ -303,6 +290,7 @@
     }
   }
 
+  element('provider-url').oninput = () => { element('provider-key').value = ''; };
   element('save-provider').onclick = saveProvider;
   element('clear-provider').onclick = clearProvider;
   element('export-data').onclick = exportData;

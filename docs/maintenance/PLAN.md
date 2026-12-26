@@ -32,7 +32,7 @@ proposed → approved → in_progress → verified
 2026-12-26 的本地修复和交付见 [0.64.1 计划](plans/2026-12-26-plan-closure.md)、[语境与盲读](plans/2026-12-26-context-closure.md)、[对象定位与阅读](plans/2026-12-26-reading-closure.md)。
 [当前状态](CURRENT.md)保留 OB-MAINT-007 至 009 的单一源码、等价收束与异步测试结论，
 OB-REL-003/004 与 OB-UI-006 的交付、OB-AI-028 的回放和 OB-AI-034/035 的引文修复。
-[反话和复读](plans/2026-12-26-tone-closure.md)归档 OB-AI-032、039。[时间线与试写](plans/2026-12-26-timeline-closure.md)归档 036 至 038。[实验包](plans/2026-12-26-kit-closure.md)归档 OB-AI-033、OB-REL-005。[弹幕两人对照](plans/2026-12-26-pair-closure.md)归档 OB-AI-040、043。真人盲读仍单列。
+[反话和复读](plans/2026-12-26-tone-closure.md)归档 OB-AI-032、039。[时间线与试写](plans/2026-12-26-timeline-closure.md)归档 036 至 038。[实验包](plans/2026-12-26-kit-closure.md)归档 OB-AI-033、OB-REL-005。[弹幕两人对照](plans/2026-12-26-pair-closure.md)归档 OB-AI-040、043。[本机地址](../changelog/v0.65.4.md)归档 OB-AI-045，验证见 [CURRENT](CURRENT.md)。真人盲读仍单列。
 
 ## 下一阶段建议（2026-12-26）
 

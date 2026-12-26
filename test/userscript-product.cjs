@@ -31,7 +31,7 @@ const FIXTURE = `<!doctype html><html><head><meta charset="utf-8"><meta name="vi
 
 const SHIM = `
 window.__gm = {
-  'omniblock:ai-direct-config:v1': JSON.stringify({ version: 1, apiKey: '${KEY}' }),
+  'omniblock:ai-direct-config:v1': JSON.stringify({ version: 2, providerUrl: '${PROVIDER_URL}', boundKey: '${KEY}' }),
   'omniblock:data:v1': JSON.stringify({ version: 1, persons: {}, settings: {
     enabled: true, hideMode: 'collapse', showHoverButton: true, showQuickBlock: false,
     showBulkBlock: true, localBackupEnabled: false, logEnabled: false,
@@ -422,6 +422,7 @@ function corsHeaders() {
     });
     report.pass.push('sync detects changed prompts during GET and refuses missing main data on reload');
 
+    await require('./ai-endpoint.cjs').suite(browser);
     await browser.close();
   } catch (error) {
     report.fail.push(String(error && error.stack || error));

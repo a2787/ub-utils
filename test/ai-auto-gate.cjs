@@ -16,7 +16,7 @@ const PROVIDER_URL = 'http://127.0.0.1:4021/v1/chat/completions';
 const SHIM = `
 (() => {
   const SEED = {
-    'omniblock:ai-direct-config:v1': JSON.stringify({ version: 1, apiKey: 'synthetic-direct-key' }),
+    'omniblock:ai-direct-config:v1': JSON.stringify({ version: 2, providerUrl: '${PROVIDER_URL}', boundKey: 'synthetic-direct-key' }),
     'omniblock:data:v1': JSON.stringify({
       version: 1, persons: {}, settings: {
         enabled: true, hideMode: 'collapse', showHoverButton: true, showQuickBlock: true,

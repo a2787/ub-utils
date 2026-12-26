@@ -19,7 +19,7 @@
 
     <section class="card">
       <h2>设备直连 API</h2>
-      <p class="muted">这是 AI 的第二种方式。保存成功后会同时启用 direct；请求由扩展 service worker 发出，页面脚本和同步包都看不到 Key。地址必须是 HTTPS；本机测试才允许 loopback HTTP。</p>
+      <p class="muted">这是 AI 的第二种方式。保存成功后会同时启用 direct；请求由扩展 service worker 发出，页面脚本和同步包都看不到 Key。地址必须是 HTTPS，本机测试可使用 loopback HTTP。仅已绑定的同一完整地址可留空保留 Key。旧版升级或更换地址请重新输入。</p>
       <label>API 地址
         <input id="provider-url" type="url" inputmode="url" autocomplete="off" placeholder="https://provider.example/v1/chat/completions">
       </label>

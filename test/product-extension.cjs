@@ -10,6 +10,7 @@ const os = require('os');
 const path = require('path');
 const { launchPersistentChromium, ROOT, EDGE_PATH, CHROME_PATH } = require('./runtime.cjs');
 
+const fixtureKey = 'synthetic-direct-key'; // 人工合成，限本机临时服务使用。
 const buildScript = path.join(ROOT, 'extension', 'build.cjs');
 execFileSync(process.execPath, [buildScript], { cwd: ROOT, encoding: 'utf8' });
 const extensionDir = path.join(ROOT, 'dist', 'extension');
@@ -25,7 +26,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   let context = null;
   let profileDir = '';
   let aiUrl = '';
-  let received = [];
+  const received = [];
   try {
     aiServer = http.createServer((request, response) => {
       if (request.method === 'OPTIONS') {
@@ -38,7 +39,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       request.on('end', () => {
         let body = {};
         try { body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch (error) {}
-        received.push({ authorization: request.headers.authorization || '', body });
+        received.push({ authorized: request.headers.authorization === 'Bearer ' + fixtureKey, body });
         let input = {};
         try { input = JSON.parse(body.messages[1].content); } catch (error) {}
         const item = input.items && input.items[0];
@@ -54,7 +55,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'omniblock-product-extension-'));
     const browserPath = process.env.OMNIBLOCK_EXTENSION_BROWSER_PATH || EDGE_PATH || CHROME_PATH || '';
     context = await launchPersistentChromium(profileDir, {
-      headless: false,
+      headless: process.env.OMNIBLOCK_TEST_HEADLESS === '1',
       ...(browserPath ? { executablePath: browserPath } : {}),
       args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu', '--window-position=-32000,-32000', '--load-extension=' + extensionDir],
     });
@@ -74,23 +75,67 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     await options.goto('chrome-extension://' + extensionId + '/options.html', { waitUntil: 'domcontentloaded' });
     await options.locator('#provider-url').fill(aiUrl);
     await options.locator('#provider-model').fill('synthetic-direct');
-    await options.locator('#provider-key').fill('synthetic-direct-key');
+    await options.locator('#provider-key').fill(fixtureKey);
     await options.locator('#save-provider').click();
     await options.waitForFunction(() => /已保存并启用当前设备直连配置/.test(document.querySelector('#provider-status') && document.querySelector('#provider-status').textContent || ''), null, { timeout: 5000 });
     const configured = await options.evaluate(async () => new Promise((resolve) => {
       chrome.runtime.sendMessage({ type: 'omniblock-device-config:get' }, (value) => resolve({ value, error: chrome.runtime.lastError && chrome.runtime.lastError.message }));
     }));
     const configuredValue = configured && configured.value;
-    if (configuredValue && configuredValue.configured && configuredValue.providerUrl === aiUrl && configuredValue.model === 'synthetic-direct') report.pass.push('正式扩展设置页可把直连 Key 写入 service worker，并只返回脱敏配置');
-    else report.fail.push('正式扩展设备 Key 配置失败：' + JSON.stringify(configured));
+    if (configuredValue && configuredValue.configured && configuredValue.providerUrl === aiUrl && configuredValue.model === 'synthetic-direct'
+      && !JSON.stringify(configured).includes(fixtureKey)) report.pass.push('正式扩展设置页可把直连 Key 写入 service worker，并只返回脱敏配置');
+    else report.fail.push('正式扩展设备 Key 配置或脱敏失败');
+    await options.locator('#provider-key').fill('unused-test-key');
+    await options.locator('#provider-url').fill(aiUrl + '/new');
+    if (await options.locator('#provider-key').inputValue()) report.fail.push('改址后输入框仍保留先前值');
+    await options.locator('#save-provider').click();
+    await options.waitForFunction(() => document.getElementById('provider-status')?.textContent.includes('重新输入'));
+    const same = await options.evaluate(async original => {
+      const config = await chrome.runtime.sendMessage({type:'omniblock-device-config:get'});
+      const storage = await chrome.storage.local.get('omniblock:data:v1');
+      const current = storage['omniblock:data:v1'];
+      return config.providerUrl === original && (typeof current === 'string' ? JSON.parse(current) : current)?.settings?.aiProviderUrl === original;
+    }, aiUrl);
+    if (same && !received.length) report.pass.push('更换路径时留空拒绝保存，原设备配置与普通设置不变');
+    else report.fail.push('更换路径意外改绑或发出请求');
+    const untouched = await options.evaluate(async () => {
+      const keys = ['omniblock:ai-prompt-profile:v1','omniblock:ai-feedback:v1'];
+      return Object.keys(await chrome.storage.local.get(keys)).length === 0;
+    });
+    if (untouched) report.pass.push('首装保存 API 不生成空的提示词或反馈');
+    else report.fail.push('首装保存 API 写入了无效的空提示词或反馈');
     const directProbe = await options.evaluate(async (url) => new Promise((resolve) => {
       const body = JSON.stringify({ model: 'synthetic-direct', temperature: 0, messages: [
         { role: 'system', content: 'probe' }, { role: 'user', content: JSON.stringify({ promptSchemaVersion: 1, rules: [], profile: { schemaVersion: 1, language: 'zh-CN', objective: '', blockCriteria: [], allowCriteria: [], priority: [], reviewRequired: true, acceptedPreferences: [] }, examples: [], items: [] }) },
       ] });
       chrome.runtime.sendMessage({ type: 'omniblock-direct-ai', id: 'direct-probe', method: 'POST', url, headers: { 'content-type': 'application/json', accept: 'application/json' }, body }, (value) => resolve({ value, error: chrome.runtime.lastError && chrome.runtime.lastError.message }));
     }), aiUrl);
-    if (!directProbe || !directProbe.error) report.pass.push('扩展内部直连消息可收到 service worker 回调：' + JSON.stringify(directProbe && directProbe.value || {}));
-    else report.fail.push('扩展内部直连消息未收到回调：' + JSON.stringify(directProbe));
+    if (directProbe?.value?.ok && !directProbe.error && received.length === 1 && received[0].authorized)
+      report.pass.push('扩展内部直连消息收到 service worker 回调');
+    else report.fail.push('扩展内部直连消息或本机鉴权失败');
+    received.length = 0;
+    await options.locator('#provider-url').fill(aiUrl);
+    const invalid = await options.evaluate(async (original) => {
+      const name = 'omniblock:data:v1', saved = await chrome.storage.local.get(name);
+      const save = () => document.getElementById('save-provider').onclick();
+      const read = async () => (await chrome.storage.local.get(name))[name];
+      try {
+        const changed = JSON.stringify({ version:1, persons:{}, settings:{ keepExtra:true }, custom:17 });
+        await chrome.storage.local.set({[name]:changed});
+        await save();
+        const kept = JSON.parse(await read());
+        await chrome.storage.local.set({[name]:'{broken'});
+        document.getElementById('provider-url').value = original + '/other';
+        document.getElementById('provider-key').value = 'different-fixture-key';
+        await save();
+        const status = document.getElementById('provider-status').textContent;
+        const config = await chrome.runtime.sendMessage({type:'omniblock-device-config:get'});
+        return kept.settings.keepExtra && kept.custom === 17 && await read() === '{broken'
+          && config.providerUrl === original && /读取/.test(status);
+      } finally { await chrome.storage.local.set(saved); }
+    }, aiUrl);
+    if (invalid) report.pass.push('保留附加设置。主记录损坏时拒绝地址与 Key 一起改写');
+    else report.fail.push('主记录异常保护失败');
     await options.close();
 
     const page = await context.newPage();
@@ -118,15 +163,15 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         directStatus: window.OB.ai.status(),
       }));
     }, aiUrl);
-    const request = received[0] || {};
+    const request = received.find(r => r.body?.messages?.[1]?.content?.includes('人工合成评论')) || {};
     const requestText = JSON.stringify(request.body || {});
     if (state.result && state.result.ok && state.extension.mode === 'persistent-extension'
       && state.settings.aiMode === 'direct' && state.settings.aiProviderUrl === aiUrl && state.settings.aiProviderModel === 'synthetic-direct'
       && state.directStatus.mode === 'direct' && state.pageGlobals.length === 0
-      && request.authorization === 'Bearer synthetic-direct-key'
-      && !requestText.includes('synthetic-direct-key')) {
+      && request.authorized && received.every(r => r.authorized)
+      && !requestText.includes(fixtureKey)) {
       report.pass.push('正式扩展 service worker 完成设备直连 AI，页面无 GM/Key，发送请求只含安全 AI 内容');
-    } else report.fail.push('设备直连 AI 回归失败：' + JSON.stringify({ state, request: { authorization: request.authorization, hasKeyInBody: requestText.includes('synthetic-direct-key') } }));
+    } else report.fail.push('设备直连 AI 回归失败：' + JSON.stringify({ ok:state.result?.ok, requests:received.length, error:state.result?.error, authorized:!!request.authorized, hasKeyInBody:requestText.includes(fixtureKey) }));
     await page.close();
   } catch (error) { report.fail.push(String(error && error.stack || error)); }
   finally {

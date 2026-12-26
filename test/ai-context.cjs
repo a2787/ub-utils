@@ -11,8 +11,9 @@ const path = require('path');
 const USERSCRIPT = fs.readFileSync(path.join(ROOT, 'omniblock.user.js'), 'utf8');
 const PROVIDER_URL = 'http://127.0.0.1:4000/v1/chat/completions';
 
+// 这一份合成配置也用于逐字回放封存的旧版脚本，额外的 apiKey 字段只给历史版本读取。
 const SHIM = `
-window.__gm = { 'omniblock:ai-direct-config:v1': JSON.stringify({ version: 1, apiKey: 'synthetic-direct-key' }), 'omniblock:data:v1': JSON.stringify({ version: 1, persons: {}, settings: {
+window.__gm = { 'omniblock:ai-direct-config:v1': JSON.stringify({ version: 2, providerUrl: '${PROVIDER_URL}', boundKey: 'synthetic-direct-key', apiKey: 'synthetic-direct-key' }), 'omniblock:data:v1': JSON.stringify({ version: 1, persons: {}, settings: {
   enabled: true, hideMode: 'collapse', showHoverButton: false, showQuickBlock: false,
   showBulkBlock: false, aiEnabled: false, aiProviderUrl: '${PROVIDER_URL}', aiProviderModel: 'omni-default', aiRules: []
 } }) };

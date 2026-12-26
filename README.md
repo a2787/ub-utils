@@ -5,6 +5,8 @@
 
 当前公开版本为 v0.65.3。[获取用户脚本](https://raw.githubusercontent.com/a2787/ub-utils/v0.65.3/omniblock.user.js) · [更新说明](docs/changelog/v0.65.3.md) · 逐站实测暂缓。
 
+**给已使用 AI 的人**　v0.65.3 及更早版本请先停用自动分析，暂缓调用和测试连接。升级到 [v0.65.4 或更新版本](docs/changelog/v0.65.4.md)并刷新已打开的页面。核对完整地址后，点「设置/更换本机 Key」重新输入一次。不用 AI 无需填写。
+
 ### 先试试语境能改变什么
 
 **[下载语境实验室（ZIP，约 1.3 MB）](https://github.com/a2787/ub-utils/releases/download/v0.65.2/OmniBlock-Lab-v0.65.2.zip)**。解压后打开 `index.html`，不用安装或填写 Key。把“你可真会挑时候”放进三个场景，看看自己的读法在哪一步变了。想独立盲读，先选一卷再看其他题。[八个练习与文件核验](scripts/context-lab/KIT.md)

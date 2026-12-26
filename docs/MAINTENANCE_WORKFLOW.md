@@ -153,16 +153,16 @@ git diff --check
   按 `scripts/local-regressions.cjs` 运行 CI 的 34 组，追加撤销、维护和发布三组回归、内容发现夹具及探针分类自检。
   `run` 与 `quickblock` 使用 `--no-artifacts`。不发现线上目标，不启动专用会话，不同步开发扩展。
   无参数模式会额外访问 B站、抖音和微博。未知或冲突模式直接退出。
-- 涉及跨版本数据兼容时，另跑 `node test/userscript-upgrade.cjs`。它读取本地 v0.65.2、v0.65.1、v0.65.0、v0.64.1、v0.64.0 公开提交，
-  用合成数据核对升级、五个 GM 键和重载后撤销，不访问用户配置。浅克隆若缺相应提交，应明确记录此项缺口。
+- 涉及跨版本数据兼容时，另跑 `node test/userscript-upgrade.cjs`。它读取本地 v0.65.3、v0.65.2、v0.65.1、v0.65.0、v0.64.1、v0.64.0 公开提交，
+  用合成数据核对升级、六个 GM 键、重载后撤销及降级隔离，不访问用户配置。浅克隆若缺相应提交，应明确记录此项缺口。
 - 独立安装验收使用 `node test/tampermonkey-offline.cjs`。显式指定已解包的 Tampermonkey 程序目录和已安装的
   Playwright Chromium。用环境变量 `OMNIBLOCK_TM_EXTENSION` 指向 5.5.1 程序文件夹。先加 `--clean` 测首装，
-  升级用无参数 v0.65.2、`--scoped` v0.65.1、`--discussion` v0.65.0、`--previous` v0.64.1、`--legacy` v0.64.0。
+  升级用无参数 v0.65.3、`--evidence` v0.65.2、`--scoped` v0.65.1、`--discussion` v0.65.0、`--previous` v0.64.1、`--legacy` v0.64.0。
   只在独立临时配置加载，网络隔离、人工合成页面，不能当作生产网站或日常安装证据。
 - 单文件组织试验用 `node test/userscript-assembly.cjs --isolated`，核对独立目录重组的字节、元数据和声明顺序。
-- 仓库中遗留的 `extension/`、`test/dev-extension.cjs` 和 `dedicated-browser-probe` 只是上一轮 MV3 方向的
-  维护/实验产物，当前不属于用户安装路径，也不计入平板验收。它们暂不删除，避免覆盖工作区中尚未单独确认的
-  文件；如果未来要保留，只能作为历史兼容夹具维护。
+- `extension/` 仅作 MV3 兼容夹具。设备配置改动需跑 `node test/product-extension.cjs`，可指定
+  `OMNIBLOCK_EXTENSION_BROWSER_PATH` 为 Playwright Chromium，设 `OMNIBLOCK_TEST_HEADLESS=1`。
+  `userscript-product` 包含 `ai-endpoint`。假 Key 只用隔离存储，另以 `ai-fact-integration` 核对核查请求。
 - 登录态验证前由用户本人在专用 profile 完成登录；探针只控制自己创建的临时标签页，名单写入使用内存 stub，
   不会读取 Cookie 或点击微博举报、官方拉黑、关注、发帖等平台写入控件。公开隔离探针可直接注入工作区
   userscript，目标设备的安装与触控仍须由用户在 Edge + Tampermonkey 中单独验证。同一文档内若因调试重放再次
