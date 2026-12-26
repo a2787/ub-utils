@@ -49,27 +49,10 @@ OB-MAINT-003 移出活动正文，原文见 [2026-11-18 计划收尾归档](plan
 2026-11-23 把已 verified 且事实已回写 CURRENT/版本 changelog 的 OB-UI-004、OB-MAINT-005 移出活动正文，
 原文见 [2026-11-23 计划收尾归档](plans/2026-11-23-plan-closure.md)；两项随 v0.64.0 发布，tag/Release/raw 已核验。
 
-2026-12-26 本地候选 v0.64.1 的五项实现和离线验收移入
-[计划收尾归档](plans/2026-12-26-plan-closure.md)。本地通过的范围与未验证项见 [CURRENT](CURRENT.md)。
-同日 OB-MAINT-007 验证隔离重组与原稿字节一致，决定保持单一维护源，见 [CURRENT](CURRENT.md)。
-
-2026-12-26 OB-REL-003 完成 v0.64.1 发布，远端分支、标签、Release、双 raw 与 GitHub Actions 核验见 [CURRENT](CURRENT.md)。
-
-2026-12-26 OB-AI-018 至 OB-AI-026 离线验收与未达到目标的研究路线见[语境复核归档](plans/2026-12-26-context-closure.md)。
-
-2026-12-26 OB-REL-004 完成 v0.65.0 及两份离线体验交付，标签、双 raw、附件校验和持续集成见 [CURRENT](CURRENT.md)。
-
-2026-12-26 OB-MAINT-008 已核对分离订阅、脱敏与控制坞行为，合并重复路径。旧版双消息回放、合成对照、三路升级和本地总检见 [CURRENT](CURRENT.md)。OB-UI-006 的临时反馈与撤销为有意更改。
-
-2026-12-26 OB-UI-006 已随 v0.65.1 公开交付。撤销、混合确认、旧版升级与发布核对见 [CURRENT](CURRENT.md) 和[版本条目](../changelog/v0.65.1.md)。
-
-2026-12-26 OB-AI-028 的离线弹幕回放与逐项验收见 [CURRENT](CURRENT.md) 和[弹幕实验](../../scripts/context-lab/DANMAKU.md)。OB-AI-027 只余自愿盲读。
-
-2026-12-26 OB-AI-029 至 OB-AI-031 已完成[对象定位、试写和阅读排序的离线核验](plans/2026-12-26-reading-closure.md)。方法未达预设，研究结果与人工边界见 [CURRENT](CURRENT.md)。
-
-2026-12-26 OB-MAINT-009 已核对更新回调、弹幕准备中状态、超时反例和 55 步本地总检，详见 [CURRENT](CURRENT.md)。
-
-2026-12-26 OB-AI-034/035 的引文、事实摘录、反馈窗口修复已随 v0.65.2 发布。[当前记录](CURRENT.md)保留复现、升级与回读，[本版说明](../changelog/v0.65.2.md)列出漏判边界。
+2026-12-26 的本地修复和交付见 [0.64.1 计划](plans/2026-12-26-plan-closure.md)、[语境与盲读](plans/2026-12-26-context-closure.md)、[对象定位与阅读](plans/2026-12-26-reading-closure.md)。
+[当前状态](CURRENT.md)保留 OB-MAINT-007 至 009 的单一源码、等价收束与异步测试结论，
+OB-REL-003/004 与 OB-UI-006 的交付、OB-AI-028 的回放和 OB-AI-034/035 的引文修复。
+OB-AI-027 的真人盲读与 OB-REL-005 的独立包仍单列。
 
 ## 下一阶段建议（2026-12-26）
 
@@ -176,6 +159,21 @@ OB-MAINT-003 移出活动正文，原文见 [2026-11-18 计划收尾归档](plan
   - [ ] 核对两款本机模型、每个候选位置、换序不一和延迟，回放可复查命中、硬选与拒选。
 - evidence: `structure regression` 036 已知结果与例子见[时间线](../../scripts/context-lab/TIMELINE.md)。
 - next: 两批共 2016 个独立请求。运行后分别计分，和 036 的整句与单字对照。
+- updated: 2026-12-26
+- supersedes: none
+
+### OB-AI-039 — 整理复读时保留异议和新信息
+
+- status: in_progress
+- priority: P1
+- scope: 衔接 031。在同一幕的短发言里，判断两句话能否互相替代。单测正反立场、补充理由、更换对象。只用已有模型和新编材料。回退只需关闭实验。
+- non-goals: 不猜视频切点，不合并作者，不隐藏、删帖或写名单，不作为处罚依据。不加载真实弹幕和个人资料。
+- dependencies: none
+- acceptance: required
+  - [ ] 先封存方法、误并上限及无相同含义的对照，再独立编题、核重、锁定材料。
+  - [ ] 双向核对与单向、单字和语义相似度分别比较。分列异议、增量、换对象、时序、缺项及整组结果。能逐组读原话、看反例。
+- evidence: `structure regression` 031 两种目的切换后，弹幕按语义初排只比单字多命中一个位置，不能据此删除近似弹幕。
+- next: 先完成对照与证据封存。即使达到预设，也只扩大离线验证。
 - updated: 2026-12-26
 - supersedes: none
 

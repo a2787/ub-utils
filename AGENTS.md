@@ -95,7 +95,7 @@
 - `CURRENT.md` 区分已验证的提交快照与本地候选。快照必须是当前 `HEAD` 的祖先，后续纯文档提交不算功能提交。
   候选 SHA-256 统一按工作区 userscript 的 UTF-8 内容计算，仅把 CRLF 转为 LF，保留其余字符和末尾换行。
   原始文件字节校验另列，注明行尾。工作区状态描述必须与实际状态一致。
-- 语境实验的活动说明与预设由 `docs/KNOWLEDGE_TREE.md` 路由，入口为 `scripts/context-lab/README.md`。含时间线和离线包在内，逐篇登记到 docs-check 与反例门禁。限额见工作流。
+- 语境实验的活动说明与预设由 `docs/KNOWLEDGE_TREE.md` 路由，入口为 `scripts/context-lab/README.md`。含时间线、复读与离线包，逐篇登记到 docs-check 与反例门禁。限额见工作流。
   封存语料只能为合成输入，录制与协议按 LF 核验。模型、可执行组件和私人试句不得入库或附在公开回放中。
   真人盲读回执仅供本机统计，禁止入库。程序演练不能当作真人评测。
   本机模型跑合成题仍记 `structure regression`，已看过的测试题转作开发资料时须另立新题。

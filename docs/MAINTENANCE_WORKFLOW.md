@@ -71,10 +71,10 @@ README 段落、源码和测试。执行 `git status --short`，把已有脏改�
 根维护入口 16 KiB、根 changelog 24 KiB、单版本条目 24 KiB、README 20 KiB、`docs/usage/PLATFORMS.md` 17 KiB、`docs/usage/AI-AND-SYNC.md` 16 KiB。`node test/docs-check.cjs`
 负责自动检查这些边界和入口一致性。语境实验的 [README](../scripts/context-lab/README.md) 16 KiB，
 [PROTOCOL](../scripts/context-lab/PROTOCOL.md) 8 KiB，[REPRESENTATION](../scripts/context-lab/REPRESENTATION.md) 12 KiB，[BLIND](../scripts/context-lab/BLIND.md) 8 KiB，
-[DANMAKU](../scripts/context-lab/DANMAKU.md) 与 [TARGET](../scripts/context-lab/TARGET.md) 各 12 KiB，[STUDIO](../scripts/context-lab/STUDIO.md) 8 KiB，[READING](../scripts/context-lab/READING.md)、[PRAGMATICS](../scripts/context-lab/PRAGMATICS.md)、[TIMELINE](../scripts/context-lab/TIMELINE.md) 各 12 KiB，[KIT](../scripts/context-lab/KIT.md) 8 KiB。
+[DANMAKU](../scripts/context-lab/DANMAKU.md) 与 [TARGET](../scripts/context-lab/TARGET.md) 各 12 KiB，[STUDIO](../scripts/context-lab/STUDIO.md) 8 KiB，[READING](../scripts/context-lab/READING.md)、[PRAGMATICS](../scripts/context-lab/PRAGMATICS.md)、[TIMELINE](../scripts/context-lab/TIMELINE.md)、[ECHO](../scripts/context-lab/ECHO.md) 各 12 KiB，[KIT](../scripts/context-lab/KIT.md) 8 KiB。
 候选 SHA-256 按 userscript 的 UTF-8 内容计算，仅将 CRLF 转成 LF。单独的 CR、尾空格和文件末尾换行都保留。
 这是跨平台源码比较规则。真实浏览器、下载或工作区的原始文件哈希须注明来源和行尾，历史原值不改。
-活动计划 24 KiB、架构正文 24 KiB、单个 ADR 12 KiB。收尾示例见[语境复核](maintenance/plans/2026-12-26-context-closure.md)和[试写与排序](maintenance/plans/2026-12-26-reading-closure.md)，保留未达标结论和原验收范围。按实验追溯见[弹幕、试写与排序](maintenance/plans/2026-12-26-reading-validation.md)。按版本追溯见[11 月三版](maintenance/plans/2026-12-26-november-validation.md)。按日期收纳交付前证据见 [v0.64.1 验证归档](maintenance/plans/2026-12-26-v0641-validation.md)。
+活动计划、架构正文各 24 KiB，单篇 ADR 12 KiB。旧验收与交付证据按[历史索引](maintenance/HISTORY_INDEX.md)追溯，保留未达标结论和原范围。
 
 达到预算的处理顺序：
 
@@ -117,7 +117,7 @@ git diff --check
 | 离线对象定位工具 | `node test/context-studio.cjs` 覆盖回放和隔离编辑。按 STUDIO 核实真实模型、关闭、取消、PID、端口及页面请求，合成录制与用户试写严格分开 |
 | 反话与批评 | 按 PRAGMATICS 冻结题目和判据，核对换序、独立校准、遮盖与错配。不得用留出分布纠偏或混算视图 |
 | 弹幕时间线与离线包 | 按 TIMELINE 核对换序、缺失与拒选。按 KIT 校验清单、摘要、离线导航及盲读独立性。公开包不带命令、权重和私人输入 |
-| 个人阅读排序 | 按 READING 核对合成题、固定页、浏览器与本机模型的一致性。反馈例子不参与余下内容的计分。禁止将排序解释为违规结论 |
+| 个人阅读排序 | 按 READING 核对合成题、固定页、浏览器和本机模型。举例后只计剩余发言。按 ECHO 测配对、缺项和异议，另验 Python 录制器。不得用于处罚 |
 | 维护与发布工具 | `node test/maintenance-gates.cjs`、`node test/release-verification.cjs`，两者用模拟进程验证分支与退出码 |
 | B 站评论、快捷拉黑、批量拉黑或弹幕 | `node test/quickblock.cjs` 和 `node test/real-bilibili-probe.cjs --verify-local`；改动弹幕入口时加 `--verify-danmaku-tool --verify-floating-danmaku` |
 | 微博、知乎、贴吧、X 或抖音适配器 | `node test/adapters.cjs` 和 `node test/real-platform-probe.cjs <platform> --verify-local` |
