@@ -4,10 +4,15 @@
 
 ## 当前版本
 
-- 桌面 Tampermonkey 候选 v0.65.2，构建 `0.65.2-discussion-evidence`。公开基线仍为 [v0.65.1](https://github.com/a2787/ub-utils/releases/tag/v0.65.1)。
-- 最近验证的源码快照：`976e8011b85f7df5325b210a42a0d85b936e105c`（已提交版本 v0.65.1）
+- 桌面 Tampermonkey 已发布 [v0.65.2](https://github.com/a2787/ub-utils/releases/tag/v0.65.2)，构建 `0.65.2-discussion-evidence`。
+- 最近验证的源码快照：`b23a73bfb10776474bbc7f18baa01208a982c887`（已提交版本 v0.65.2）
 - 当前候选源码 SHA-256：`86c060ddf608ad865eafb009a7d0d25deb098b2075471fd89f9e9e9be9ab8def`（UTF-8，CRLF 转 LF，保留末尾换行）
 - [本版行为与回退](../changelog/v0.65.2.md) · [计划](PLAN.md) · [决策](../decisions/0005-context-review.md) · [语境实验](../../scripts/context-lab/README.md)
+
+## 2026-12-26 v0.65.2 交付
+
+- `structure regression`　OB-REL-005。发布工具预检、37 组回归通过。远端 master 和附注标签 v0.65.2 在交付时均指向 `b23a73b`。公开 Release 说明与提交稿相同。两条 raw 地址首次读回均匹配，再独立回读均为 HTTP 200、1244576 字节，版本、构建和 LF 全文一致。[GitHub Actions](https://github.com/a2787/ub-utils/actions/runs/51904564333) 首次运行成功。后续研究与交接不改这个功能标签。
+- `blocked`　未检查日常浏览器中是否收到更新。恢复逐站验证先核构建。
 
 ## 2026-12-26 复核引文归属
 
