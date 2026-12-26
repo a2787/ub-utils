@@ -12,6 +12,15 @@ function demo() {
     items:[...'AAAABBBBXXOO'].map((tag,i)=>['内容'+k+'组'+i,k===1?'这是上文'+i:'',tag]),
   }));
 }
+test('新话题按六组一类封存，模型只读 252 段文字，旧 1680 条不入题',()=>{
+  const {collection,fingerprint}=require('./reading_data.cjs');
+  const rows=collection(),list=manifest(rows);
+  assert.equal(rows.length,18);
+  assert.equal(list.flatMap(t=>t.strings).length,252);
+  assert.equal(fingerprint(list),'a6fd08e9ddc76dea160eb072bdf60d2bd63df8a29e68d83f57c7ea8e59854b5d');
+  for(const t of rows) assert(t.topic.items.every(x=>x.length===2));
+  assert.equal(rows.flatMap(({topic})=>topic.items.filter(([,v])=>v)).length,54);
+});
 const ref=[...'AAAABBBBXXOO'];
 const identical=()=>Array.from({length:12},()=>Array(12).fill(100000));
 function matrix() {
