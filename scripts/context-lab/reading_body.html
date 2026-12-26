@@ -1,0 +1,87 @@
+<header>
+  <div class="brand"><span id="mark" aria-hidden="true"><i></i><i></i><i></i></span> OmniBlock</div>
+  <div class="edition">中文语境实验室　<span>／</span>　<b id="edition"></b></div>
+</header>
+<div class="intro">
+  <div>
+    <h1>先看<em>哪几条</em>？</h1>
+    <p>同一批发言，换个目的，看看前四条怎么变。<br class="narrow">只调顺序，原话都在。</p>
+  </div>
+  <button id="write" hidden>＋ 自己写一组</button>
+</div>
+<section id="editor" hidden aria-labelledby="editTitle">
+  <h2 id="editTitle" tabindex="-1">换成你自己的例子</h2>
+  <p>在这页用本机 CPU 计算，首次加载稍慢。请用虚构文字，避免粘贴个人资料。</p>
+  <div class="fieldGrid">
+    <label>目的 A<input autocomplete="off" id="intentA" placeholder="想学会哪一个动作"></label>
+    <label>目的 B<input autocomplete="off" id="intentB" placeholder="想跟大家一起猜下一步"></label>
+  </div>
+  <label>发言 · 每行一条，共 4 到 18 条<textarea id="lines" rows="7" autocomplete="off" placeholder="接球时手往下送&#10;我押蓝的&#10;下一个掉的是哪个？ || 我也猜红的&#10;手要先张开"></textarea></label>
+  <p>可用「直接上文 || 回复」表示对话。每个目的最多 80 字，每行最多 180 字，两个竖线留给分隔符。</p>
+  <div class="tools">
+    <button id="run" class="primary">在本机排列</button>
+    <button id="copy">填入当前合成题</button>
+    <button id="clear">清空输入</button>
+    <button id="leave">返回合成题</button>
+  </div>
+  <p id="state" role="status"></p>
+</section>
+<div id="spread">
+  <aside>
+    <div class="rail">
+      <div id="pick">
+        <div class="row">
+          <label for="topic" class="eyebrow">换个话题</label>
+          <span class="nav"><span id="number"></span><button id="prev" aria-label="上一题">‹</button><button id="next" aria-label="下一题">›</button></span>
+        </div>
+        <select id="topic" autocomplete="off"></select>
+      </div>
+      <div id="custom" hidden>
+        <div class="eyebrow">本机试读</div>
+        <div class="tools"><button id="edit">修改内容</button><button id="discard">清空并返回</button></div>
+      </div>
+      <h2 id="want" tabindex="-1">这次想看什么？</h2>
+      <div id="goals" role="group" aria-labelledby="want">
+        <button id="a"><b>A</b><span></span></button>
+        <button id="b"><b>B</b><span></span></button>
+      </div>
+      <p id="difference"></p>
+      <div class="divider"></div>
+      <div class="row exampleHeading">
+        <h3>我举的例子 <span id="marked">0</span></h3>
+        <div class="tools"><button id="undo" disabled>撤销</button><button id="reset" disabled>复原</button></div>
+      </div>
+      <p id="tip">选一条想多看或想少看的发言，观察其余内容怎么排。换目的或话题会清空例子。</p>
+      <div id="tray"></div>
+    </div>
+  </aside>
+  <section id="results" aria-labelledby="head">
+    <div class="row toolbar">
+      <h2 id="head" tabindex="-1">先读这几条</h2>
+      <div id="order" role="group" aria-label="排列方式">
+        <button id="index">原序</button>
+        <button id="direct">只按目的</button>
+        <button id="adapt">参考举例</button>
+      </div>
+    </div>
+    <div id="guide" role="status"></div>
+    <div id="first"></div>
+    <h3 id="more"></h3>
+    <div id="rest"></div>
+    <p id="empty" hidden>这些发言都移到了例子里。点「撤销」可逐条放回，点「复原」可全部放回。</p>
+    <button id="back">↑ 换个阅读目的</button>
+  </section>
+</div>
+<div id="about">
+  <details><summary>每条为什么排在这里？</summary>
+    <p>用 BGE-small-zh-v1.5 比较文字的意思。选「只按目的」，按发言和此刻目的的相似度排列。有直接上文时，连同回复一起读。模型看不到视频，也不知道说话的是谁。</p>
+    <p>选「参考举例」，再加上与想多看例子的平均相似度的 0.6 倍，减去与想少看例子的平均相似度的 0.6 倍。空组不加减。排序相同按原序。这里说的相似有时只反映同一话题，可能看反了立场。</p>
+    <p>「原序」在合成题中由文字摘要固定，在自拟题中就是输入顺序。三种方式都把选中的发言放在例子区。箭头比较的是同一批未选发言中的名次。</p>
+    <p id="privacy"></p>
+  </details>
+  <details id="numbers"><summary>核对相似度</summary>
+    <p>行是目的或发言，列是发言。编号沿用原序，数值是相似度乘十万再四舍五入。它不能表示违规概率。</p>
+    <div tabindex="0" role="region" aria-label="相似度表格，左右滚动可查看其余列"><table><caption>本组文字间的相似度</caption></table></div>
+  </details>
+</div>
+<footer>OmniBlock　·　独立离线实验　/　不写入屏蔽名单，不保留你的偏好</footer>

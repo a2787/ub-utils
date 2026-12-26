@@ -85,6 +85,29 @@ test('向量、量化和记录必须有界、完整、一一对应',()=>{
   recorded[0].scores.peers[0][9]=-350;
   assert.throws(()=>parse(items,raw()));
 });
+test('十八话题封存回放分母固定，改善方向与举例净增益分开报告',()=>{
+  const {records}=require('./reading.cjs');
+  const deck=records();
+  for(const r of deck) {
+    assert.deepEqual(Object.keys(r),['topic','scores']);
+    assert.deepEqual(Object.keys(r.topic),['kind','title','goals','items']);
+    assert(r.topic.items.every(t=>t.length===2));
+  }
+  const r=require('./reading_score.cjs').replay(),s=r.all;
+  assert.equal(r.expand,false);
+  assert.deepEqual(r.reasons,['correction','drop.帖子']);
+  const take=x=>[x.hits,x.top,x.both,x.pairs,x.shared];
+  assert.deepEqual(take(s.first.word),[106,144,156,288,34]);
+  assert.deepEqual(take(s.first.meaning),[119,144,170,288,40]);
+  assert.deepEqual(take(s.remaining.meaning),[1824,2304,1530,2592,718]);
+  assert.deepEqual(take(s.remaining.meaningExamples),[1845,2304,1882,2592,651]);
+  assert(s.delta.first.low>0&&s.delta.correction.low<0&&s.delta.correction.high>0);
+  const choose=(k,a,b,method)=>m.indices(deck[k].scores,0,[a-1],[b-1],method).slice(0,4).map(x=>x+1);
+  assert.deepEqual(choose(0,8,3,'direct'),[10,7,9,1]);
+  assert.deepEqual(choose(0,8,3,'adapt'),[10,7,11,1]);
+  assert.deepEqual(choose(5,2,8,'direct'),[10,12,6,3]);
+  assert.deepEqual(choose(5,2,8,'adapt'),[9,12,3,11]);
+});
 test('重抽按整话题成对，恒定差值区间不膨胀',()=>{
   const a=compare(Array(18).fill(-.25));
   assert.equal(a.low,-.25);

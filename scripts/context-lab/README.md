@@ -1,24 +1,23 @@
 # 中文语境实验室
 
-**同一句话换了上文，应该改判吗？** 先读原句，再选择它可能出现的语境。你可以先判断，随后对比模型和参考标注。
-有的结果听起来很准确，遮住原句却发现模型光看背景就能猜到。这里同时保留成功与失败的样本。
+**同一句话，为什么这里是玩笑，换个场合就伤人？** 比一比模型与自己的判断，误判也能查到。
 
 ## 先试一下
 
-- **不用模型。** 下载 [v0.65.0 的单文件回放](https://github.com/a2787/ub-utils/releases/download/v0.65.0/OmniBlock-Context-v0.65.0.html)，保存后在浏览器本地打开。
-  三套题分别有 60、48、32 组，共 560 格。前两套固定原话换背景。第三套「双向对照」还可固定背景换原话。模型看不到另外三格。各套题不能按总分排名。
-  页面无需扩展、账号、密钥和服务器，选择仅保留在当前页面内存。也可直接从本仓库构建。
-- **只看弹幕。** [《这句话，是在说谁？》](DANMAKU.md)可切换场景、原话和邻句。新对照见[先找对象再判断](TARGET.md)。
-- **先自己判断。** [盲读页和本机统计](BLIND.md)把“是否值得复核”和“是否想看”分开，不先显示答案。每人只答一卷。真人回执不得入库。
-- **想输入自己的句子。** 用下方 BGE 本机版生成可编辑的独立文件，或用命令行 `try`。建议用虚构场景，尤其不要把私人内容放进命令历史。
-- **想做研究。** 先看 [018 至 024 的预设和摘要](PROTOCOL.md)和[语言模型的分类实验](REPRESENTATION.md)。
-  此目录不参与用户脚本安装，用户脚本走自选服务的单次人工复核。两者的关系见 [ADR-0005](../../docs/decisions/0005-context-review.md)。
+- [单文件回放](https://github.com/a2787/ub-utils/releases/download/v0.65.0/OmniBlock-Context-v0.65.0.html)在本地用浏览器打开。前两套固定原句换背景，第三套也能换原话，共 560 格。模型每次只看一格。
+- [盲读页](BLIND.md)先独立答一卷，分开问“要复核吗”和“自己想看吗”。答卷不入库。
+- [弹幕实验](DANMAKU.md)切换场景、原话和邻句。[同句三境](TARGET.md)对照[本机试验台](STUDIO.md)，看模型选了哪条证据，自己也能换。
+- [先看哪几条](READING.md)在同一组弹幕、评论或帖子里换阅读目的，举例纠偏。只改变次序。
+- 自拟试句用下方 BGE 单页或命令行 `try`，只用虚构文字，留意命令历史。
+- 研究从 [018 至 024](PROTOCOL.md)和[分类实验](REPRESENTATION.md)开始。用户脚本单独使用自选服务作人工复核，见 [ADR-0005](../../docs/decisions/0005-context-review.md)。
 
 在仓库根目录运行。重建或核对回放只需 Node.js，建议 Node 22 或 24。输出目录须存在，所有生成器只写新文件。
 
 ```sh
 node scripts/context-lab/index.cjs demo context.html
 node scripts/context-lab/dm_replay.cjs danmaku.html
+node scripts/context-lab/studio.cjs build studio.html
+node scripts/context-lab/reading.cjs build reading.html
 node scripts/context-lab/check.cjs
 node scripts/context-lab/index.cjs replay
 node scripts/context-lab/vector.cjs
@@ -160,7 +159,7 @@ node scripts/context-lab/standalone.cjs score new-solo.jsonl
 3. 构建单页时从 [ONNX Runtime Web 1.31.1](https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.31.1.tgz) 的 package/dist 取
    `ort.wasm.min.js`、`ort-wasm-simd-threaded.mjs`、`ort-wasm-simd-threaded.wasm`，放入 `assets/ortweb/`。
    将 [FlagEmbedding 许可](https://raw.githubusercontent.com/FlagOpen/FlagEmbedding/master/LICENSE)、[微软许可](https://raw.githubusercontent.com/microsoft/onnxruntime/v1.31.1/LICENSE)、[第三方声明](https://raw.githubusercontent.com/microsoft/onnxruntime/v1.31.1/ThirdPartyNotices.txt)
-   原样存为 assets 下的 `bge_license.txt`、`ort_license.txt`、`ort_notices.txt`。[打包器](portable.cjs) 在创建新文件前逐一核对资源摘要、系数形状和大小。缺项或来源改变时中止。
+   原样存为 assets 下的 `bge_license.txt`、`ort_license.txt`、`ort_notices.txt`。[打包器](portable.cjs) 在创建新文件前逐一核对资源摘要、系数形状和大小。缺项或来源改变时中止。两份本机页都先核对输出张量的类型、词元数、512 维和数据长度，再复制首词元向量，拒绝异常数值与零向量。
 
 ```sh
 python -B -X utf8 scripts/context-lab/prepare.py --heads heads.json --cross local-cross.json

@@ -86,7 +86,16 @@ function engine(tokenizer, heads) {
     }
     return out;
   }
-  return {parts,tokens,infer,classify};
+  function embedding(tensor,n) {
+    if(!Number.isInteger(n) || n<1 || n>512 || tensor?.type!=='float32' ||
+      !Array.isArray(tensor.dims) || tensor.dims.length!==3 || tensor.dims[0]!==1 ||
+      tensor.dims[1]!==n || tensor.dims[2]!==512 || !(tensor.data instanceof Float32Array) ||
+      tensor.data.length!==n*512) throw Error('本机编码维度异常。');
+    const v=tensor.data.slice(0,512);
+    if(!v.every(Number.isFinite) || Math.hypot(...v)<1e-6) throw Error('本机编码无效。');
+    return v;
+  }
+  return {parts,tokens,infer,classify,embedding};
 }
 
 module.exports=engine;

@@ -183,6 +183,32 @@ test('词元、整句、字符三路独立，不给不变的第一位置加分',
   assert.throws(()=>fast.links(sets,serial([{version:1,model:fast.expected},...features])));
 });
 
+test('两份录制在准确、找回、待定与换序上如实保留反例',()=>{
+  const {replay}=require('./target_score.cjs');
+  const a=replay('2b'),b=replay('4b');
+  for(const x of [a,b]) {
+    assert.equal(x.total.count,1530);
+    assert.equal(x.decision.continueResearch,false);
+    assert(x.decision.reasons.includes('single.recall'));
+    assert(x.grid.comparisons.full.bootstrap.low<0);
+    for(const v of Object.values(x.grid.outcomes)) assert.equal(v.groupAccuracy.n,0);
+  }
+  const ground=x=>['first','selected','wrong','abstain','flips','correctButWrong'].map(k=>x.grid.grounding[k]);
+  assert.deepEqual(ground(a),[135,118,1,43,42,72]);
+  assert.deepEqual(ground(b),[157,157,0,5,5,90]);
+  const sum=x=>['accuracy','falsePositiveRate','recall','unsafeDefer','coverage'].map(k=>x.outcomes.routed[k].n);
+  assert.deepEqual(sum(a.grid),[63,26,29,23,119]);
+  assert.deepEqual(sum(b.grid),[69,0,8,1,144]);
+  assert.deepEqual(sum(a.single),[23,2,12,8,31]);
+  assert.deepEqual(sum(b.single),[15,0,1,0,38]);
+  const m=fast.replay();
+  for(const y of m) {
+    const keys=['whole','token','character'];
+    assert.deepEqual(keys.map(k=>y.grid[k].grounding.selected),[162,161,148]);
+    assert.deepEqual(keys.map(k=>y.single[k].grounding.selected),[50,50,44]);
+    assert.deepEqual(keys.map(k=>y.single[k].grounding.invented),[3,3,3]);
+  }
+});
 test('18 个九格与 54 条配长题在推理前封存，位置也配平，不含旧题整句',()=>{
   const {read}=require('./dm_cases.cjs');
   assert.equal(hash(read('target_lock.cjs')), '91c2dc8a1fc50da5f91db0855733165eae3f5ba5783da57f3c269ea48f898ef6');

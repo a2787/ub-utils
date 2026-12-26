@@ -8,4 +8,5 @@ const methods={
   "encoder.py": "7447b95a2ebf316d2e8b7940fac4e3ad0272417be27f88795923514554d3b8bb"
 };
 const corpus='7c49779cecfccd336eb737c7ae09b5dc2447ac946449264afc797efda419a501';
-module.exports={methods,corpus};
+const recording='5d0999e34aec0767dd20a7ae14d1c7e714c28fdeb7c5b0ed03a73b128afd04fa';
+module.exports={methods,corpus,recording};

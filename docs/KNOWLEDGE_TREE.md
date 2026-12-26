@@ -35,7 +35,9 @@ AGENTS.md
 │   ├── REPRESENTATION.md                  ← 025 的预设、结果与复现
 │   ├── BLIND.md                           ← 026 双问题分卷、回执和盲读限制
 │   ├── DANMAKU.md                         ← 027/028 弹幕指向、劝阻及四种方法回放（12 KiB）
-│   └── TARGET.md                          ← 029 同句三境与对象定位（12 KiB）
+│   ├── TARGET.md                          ← 029 同句三境与对象定位（12 KiB）
+│   ├── STUDIO.md                          ← 030 证据定位与手动改选（8 KiB）
+│   └── READING.md                         ← 031 阅读目的与例子纠偏（12 KiB）
 ├── sync/                                   ← userscript 账户同步协议与 mock
 │   └── sync-core.js                        ← envelope/CAS/逻辑时钟/墓碑核心
 ├── sync-server/                             ← 独立账户同步服务（只存客户端密文）
@@ -54,6 +56,8 @@ AGENTS.md
 │   ├── docs/maintenance/plans/             ← 已关闭计划的短归档
 │   ├── docs/maintenance/plans/2026-11-18-current-history-archive.md ← CURRENT 早期日期条目逐字归档
 │   ├── docs/maintenance/plans/2026-12-25-current-history-archive.md ← 10 月 30 日存储和桥接原始证据
+│   ├── docs/maintenance/plans/2026-12-26-reading-closure.md ← 029 至 031 的范围、验收与限制
+│   ├── docs/maintenance/plans/2026-12-26-november-validation.md ← 11 月桌面三版的原始记录
 │   ├── docs/maintenance/plans/2026-12-26-plan-closure.md ← v0.64.1 本地候选五项验收与限制
 │   ├── docs/maintenance/plans/2026-12-26-v0641-validation.md ← v0.64.1 交付前验证记录
 │   ├── docs/maintenance/plans/2026-12-26-context-closure.md ← 语境复核、实验与盲读的九项结论

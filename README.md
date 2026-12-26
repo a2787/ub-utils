@@ -5,11 +5,20 @@
 
 当前公开版本为 v0.65.1。[获取用户脚本](https://raw.githubusercontent.com/a2787/ub-utils/v0.65.1/omniblock.user.js) · [更新说明](docs/changelog/v0.65.1.md) · 逐站实测暂缓。
 
-> **[试试同一句话换了上文会怎样](scripts/context-lab/README.md)**
-> [下载离线回放](https://github.com/a2787/ub-utils/releases/download/v0.65.0/OmniBlock-Context-v0.65.0.html)，用浏览器打开，切换背景或发言，看看模型在哪里误判。无需密钥。
-> 想先独立判断，可[下载盲读页](https://github.com/a2787/ub-utils/releases/download/v0.65.0/OmniBlock-Blind-v0.65.0.html)。它分开问“值得复核吗”和“你想看吗”。
-> **[弹幕实验室](scripts/context-lab/DANMAKU.md)** 可以把同一句话从面具换到真人脸上，再看看旁人的一句话会不会让模型误判。
-> 用 `node scripts/context-lab/dm_replay.cjs danmaku.html` 生成离线页。另有可自拟试句的本机版。这些实验与用户脚本分开，无法据此推断真实网站上的准确率。
+### 先试试语境能改变什么
+
+- **这句话在说谁？** [弹幕实验](scripts/context-lab/DANMAKU.md)把嘲讽面具的弹幕放到真人旁边。[同句三境试验台](scripts/context-lab/STUDIO.md)能查看模型选了哪句背景，也允许你亲自改选，比较换序和选错对象的后果。
+- **这次想看什么？** [先看哪几条](scripts/context-lab/READING.md)用同一组发言试两种阅读目的。比如看抛接球，想学手法，还是想一起竞猜？选几条「想多看」「想少看」就能重新排序，所有发言都能找回。
+- **先独立判断。** [下载盲读页](https://github.com/a2787/ub-utils/releases/download/v0.65.0/OmniBlock-Blind-v0.65.0.html)或[下载 560 格语境回放](https://github.com/a2787/ub-utils/releases/download/v0.65.0/OmniBlock-Context-v0.65.0.html)。两页有重合，建议先盲读再揭晓。
+
+在仓库根目录用 Node.js 生成新文件，用浏览器打开。无需账号、模型或密钥。
+
+```sh
+node scripts/context-lab/studio.cjs build studio.html
+node scripts/context-lab/reading.cjs build reading.html
+```
+
+这些是[独立离线实验](scripts/context-lab/README.md)。另可自备本机模型试写。示例都是合成的，不能推断日常浏览时的准确率。实验页不控制安装版，也不写名单。
 
 ---
 

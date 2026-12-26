@@ -43,7 +43,7 @@ function mount(engine, samples, coefficients, tokenizer) {
     let layers;
     try {
       layers=await session.run(feeds);
-      return layers.last_hidden_state.data.slice(0,512);
+      return model.embedding(layers.last_hidden_state,ids.length);
     } finally {
       Object.values(layers||{}).forEach(x=>x.dispose());
       Object.values(feeds).forEach(x=>x.dispose());

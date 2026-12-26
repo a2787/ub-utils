@@ -130,6 +130,15 @@ function ui(script,runtime) {
 }
 
 function pack(root, headFile, destination) {
+  return packModel(root,destination,tokens=>{
+    const heads=checkHeads(JSON.parse(fs.readFileSync(headFile,'utf8')));
+    const script='('+mount.toString()+')('+engine.toString()+','+stringify(examples())+','+stringify(heads)+','+stringify(tokens)+');';
+    return {script,ui};
+  });
+}
+
+// Shared byte, license and asset checks. Each application supplies its own script and shell.
+function packModel(root,destination,compose) {
   assert(/\.html$/i.test(destination) && !fs.existsSync(destination),'需要未被使用的 HTML 路径');
   function asset(name) {
     const buf=fs.readFileSync(path.join(root,name));
@@ -137,9 +146,9 @@ function pack(root, headFile, destination) {
     return buf;
   }
   const runtime=asset('ortweb/ort.wasm.min.js').toString('utf8').replace(/\r\n?/g,'\n');
-  const heads=checkHeads(JSON.parse(fs.readFileSync(headFile,'utf8')));
   const tokens=JSON.parse(asset('bge-zh/tokenizer.json').toString('utf8'));
-  const script=('('+mount.toString()+')('+engine.toString()+','+stringify(examples())+','+stringify(heads)+','+stringify(tokens)+');').replace(/\r\n?/g,'\n');
+  const {script:source,ui:render}=compose(tokens,engine,stringify,csp);
+  const script=source.replace(/\r\n?/g,'\n');
   assert(!/<\/script/i.test(runtime) && !/<\/script/i.test(script));
   const legal=['bge_license.txt','ort_license.txt','ort_notices.txt'].map(name=>{
     return '<details><summary>'+name+'</summary><pre>'+escape(asset(name).toString('utf8'))+'</pre></details>';
@@ -149,7 +158,7 @@ function pack(root, headFile, destination) {
   const fd=fs.openSync(destination,'wx');
   try {
     const write=data=>fs.writeFileSync(fd,data,{encoding:'utf8'});
-    write(ui(script,runtime)+'<details><summary>本地组件与许可</summary><p>OmniBlock · GPL-3.0-only · github.com/a2787/ub-utils<br>BAAI/bge-small-zh-v1.5 · ONNX by Xenova · MIT<br>Microsoft ONNX Runtime Web 1.31.1 · MIT</p>'+legal+'</details></main>');
+    write(render(script,runtime)+'<details><summary>本地组件与许可</summary><p>OmniBlock · GPL-3.0-only · github.com/a2787/ub-utils<br>BAAI/bge-small-zh-v1.5 · ONNX by Xenova · MIT<br>Microsoft ONNX Runtime Web 1.31.1 · MIT</p>'+legal+'</details></main>');
     for(const [id,name] of sections) {
       write('<script type="application/octet-stream" id="'+id+'">');
       write(asset(name).toString('base64'));
@@ -158,7 +167,7 @@ function pack(root, headFile, destination) {
     write('<script>'+runtime+'</script><script>'+script+'</script></body></html>\n');
   } finally {fs.closeSync(fd);}
 }
-module.exports={pack,checkHeads,examples};
+module.exports={pack,packModel,checkHeads,examples};
 if (require.main===module) {
   try {
     assert.equal(process.argv.length,5,'用法  portable.cjs <本地组件目录> <系数.json> <新的本地文件.html>');

@@ -1,0 +1,90 @@
+<header>
+  <div class="wrap brandbar">
+    <div class="brand">
+      <svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true" fill="none">
+        <path d="M4 10a5 5 0 0 1 5-5h18a5 5 0 0 1 5 5v12a5 5 0 0 1-5 5h-9l-7 5v-5H9a5 5 0 0 1-5-5Z" stroke="currentColor" stroke-width="2.2"/>
+        <path d="M10 13h7m3 0h5m-15 6h4m4 0h7" stroke="#a7e4cc" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>
+      <span>OmniBlock</span><span class="slash">/</span><span class="lab">语境实验室</span>
+    </div>
+    <span id="privacy">离线回放</span>
+  </div>
+</header>
+<main class="wrap">
+  <div class="intro">
+    <div>
+      <h1>这话在说谁？</h1>
+      <p id="guide">同一句弹幕，换个场景，还合适吗？先读一遍，再和模型对照。</p>
+    </div>
+    <div id="modes" class="switch" role="group" aria-label="试验方式" hidden>
+      <button id="replay" aria-pressed="true">看例子</button>
+      <button id="edit" aria-pressed="false">自己写</button>
+    </div>
+  </div>
+  <div id="examples">
+    <div class="tools">
+      <div class="pager" role="group" aria-label="切换例句">
+        <button id="prev" class="arrow" aria-label="上一句">←</button>
+        <select id="case" aria-label="跳转到例句"></select>
+        <button id="next" class="arrow" aria-label="下一句">→</button>
+      </div>
+      <div class="config">
+        <div class="switch" id="pairs" role="group" aria-label="对照的场景">
+          <button id="ab" aria-pressed="true">A / B</button>
+          <button id="bc" aria-pressed="false">B / C</button>
+          <button id="ac" aria-pressed="false">A / C</button>
+        </div>
+        <div class="switch" id="models" role="group" aria-label="切换录制的 Qwen3.5 模型">
+          <button id="two" aria-pressed="true">2B</button>
+          <button id="four" aria-pressed="false">4B</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="editor" hidden>
+    <p id="origin"></p>
+    <label for="utterance">同一句弹幕 <small>最多 80 字符</small></label>
+    <input id="utterance" maxlength="80" autocomplete="off" spellcheck="false" placeholder="写一句你想试的弹幕">
+    <div class="inputs">
+      <label><span id="fromA">试写 1</span><textarea id="first" rows="4" maxlength="295" autocomplete="off" spellcheck="false" placeholder="例如，主持人请观众模仿她的招牌动作"></textarea></label>
+      <label><span id="fromB">试写 2</span><textarea id="second" rows="4" maxlength="295" autocomplete="off" spellcheck="false" placeholder="例如，主持人已明确要求停止模仿"></textarea></label>
+    </div>
+    <p>请用自编文字。每个场景写 1～3 条背景，用换行或句号隔开。每条最多 95 字符。</p>
+    <div class="buttons">
+      <button id="run" class="primary">在本机对照</button>
+      <button id="cancel" hidden>停止</button>
+      <button id="swap">互换场景</button>
+      <button id="clear">清空输入</button>
+    </div>
+    <div id="progress" hidden><progress max="1" value="0" aria-label="推理进度"></progress></div>
+    <p id="status" role="status"></p>
+  </div>
+  <section id="result" aria-label="原话和两种场景">
+    <div class="quote">
+      <div class="quote-main">
+        <div class="kicker" id="source"></div>
+        <h2 id="text"></h2>
+      </div>
+      <div id="simple" hidden></div>
+    </div>
+    <div class="rail" id="rail">
+      <p id="hint"></p>
+      <div class="buttons">
+        <button id="reveal" class="primary" aria-expanded="false">看模型选了哪句</button>
+        <button id="gold" aria-expanded="false" hidden>看出题依据</button>
+      </div>
+    </div>
+    <div id="panes"></div>
+    <div id="finding" role="status"></div>
+  </section>
+  <details id="help">
+    <summary>怎么读这个结果？</summary>
+    <p>“保留”包含不同意见和对作品的批评。“请人看”表示可能有针对人的羞辱、纠缠或带头干扰。“待定”表示需要更多材料。这里不会改名单，也不向平台提交操作。</p>
+    <p>模型先从背景里选一句，再把第一句移到末尾重问。选择不同或找不到时，定位结果为待定。只有一句时只问一次。换序结果都按最初的编号显示。</p>
+    <p>“读完整背景”和“只读定位句”分别作答。点任一句可查看它单独作为背景时的判断。这个对照可以暴露误读，也可能遗漏必要信息，不能当作对真人意图的证明。</p>
+    <p>示例来自 54 句人工合成弹幕和 162 个场景组合。2B、4B 表示两种本机 Qwen3.5 的录制。出题依据是编写者的解释，没有真人共识。</p>
+    <p id="access"></p>
+  </details>
+  <footer>OmniBlock · 文字试验　/　不读取网页、画面或屏蔽名单</footer>
+</main>
+<noscript>此离线对照需要 JavaScript。请在允许本机脚本的浏览器里打开。</noscript>

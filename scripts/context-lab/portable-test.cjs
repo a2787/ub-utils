@@ -22,6 +22,21 @@ const item = {text:'甲', work:'乙', kind:'comment'};
 const vector = (...start) => Float32Array.from([...start, ...Array(512-start.length).fill(0)]);
 const matrix = () => Array.from({length:512}, () => [0,0,0]);
 
+test('两份本机页只接受正确的首词元浮点向量，不能把分错的维度展平使用',()=>{
+  const {embedding}=engine(tokenizer,{});
+  const tensor={dims:[1,4,512],type:'float32',data:new Float32Array(2048).fill(2)};
+  const vec=embedding(tensor,4);
+  assert.equal(vec.length,512);
+  assert(vec.every(x=>x===2));
+  assert.notEqual(vec.buffer,tensor.data.buffer,'先复制再释放张量');
+  for (const bad of [undefined,{}, {...tensor,dims:[1,4,128],data:new Float32Array(512).fill(1)},
+    {...tensor,dims:[4,512]}, {...tensor,dims:[2,2,512]}, {...tensor,dims:[1,3,512]},
+    {...tensor,type:'float64'}, {...tensor,data:new Float64Array(2048).fill(2)},
+    {...tensor,data:new Float32Array(2047)}, {...tensor,data:new Float32Array(2048)},
+    {...tensor,data:new Float32Array(2048).fill(NaN)}, {...tensor,data:new Float32Array(2048).fill(Infinity)}])
+    assert.throws(()=>embedding(bad,4),/编码/);
+});
+
 test('WordPiece 优先最长前缀，坏尾片与超长整词各只产生一个 UNK', () => {
   assert.deepEqual(tokens('abc abx abcd a'), [1,5,7,0,0,4,2]);
   assert.deepEqual(tokens('a\u0000\u200bb\t甲𠀀，乙![MASK]ab'), [1,5,8,13,11,9,12,3,5,2]);
