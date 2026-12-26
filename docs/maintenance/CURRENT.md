@@ -4,10 +4,15 @@
 
 ## 当前版本
 
-- 桌面 Tampermonkey 本地候选 v0.65.3，构建 `0.65.3-whole-clause`。公开版仍为 [v0.65.2](https://github.com/a2787/ub-utils/releases/tag/v0.65.2)。
-- 最近验证的源码快照：`b23a73bfb10776474bbc7f18baa01208a982c887`（已提交版本 v0.65.2）
+- 桌面 Tampermonkey 已发布 [v0.65.3](https://github.com/a2787/ub-utils/releases/tag/v0.65.3)，构建 `0.65.3-whole-clause`。
+- 最近验证的源码快照：`783fb5d57e40689d456d820071ffb28ad693828f`（已提交版本 v0.65.3）
 - 当前候选源码 SHA-256：`44b30eabc0bd2c34aaf6e4eed545880da965e0b47a65e735fc4b1b9898ecca46`（UTF-8，CRLF 转 LF，保留末尾换行）
 - [本版行为与回退](../changelog/v0.65.3.md) · [计划](PLAN.md) · [决策](../decisions/0005-context-review.md) · [语境实验](../../scripts/context-lab/README.md)
+
+## 2026-12-26 v0.65.3 交付
+
+- `structure regression`　`node scripts/context-lab/check.cjs` 226 项通过。发布预检与 37 组发布回归通过。GitHub master、附注标签、Release 目标在交付时均为 `783fb5d`。Release 正文核对一致。tag 与 master 两条 raw 首次通过，独立再取均 HTTP 200，1248207 字节，版本、构建和 LF 全文相符。[脚本 CI](https://github.com/a2787/ub-utils/actions/runs/51962723480) 及[事件题封存 CI](https://github.com/a2787/ub-utils/actions/runs/51957506029) 均通过。后续交接不改标签。
+- `blocked`　未核实日常浏览器是否收到更新，真实页面验证仍按要求暂缓。
 
 ## 2026-12-26 逐人核对与完整分句
 

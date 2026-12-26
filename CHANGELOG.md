@@ -2,10 +2,10 @@
 
 本文件只保留当前版本摘要和稳定入口；完整版本条目见 [docs/changelog/INDEX.md](docs/changelog/INDEX.md)。
 
-## v0.65.3 - 弹幕指向与完整引文 - 2026-12-26（本地候选）
+## v0.65.3 - 弹幕指向与完整引文 - 2026-12-26（已公开发布）
 
 语境复核按本人完整分句核对拒绝和表态，纯弹幕逐条区分号召、劝阻和提问。可见原话与模型摘出的指向，默认不勾选。仍会漏掉刷屏或弄错指向。
-[核对方法与升级](docs/changelog/v0.65.3.md) · [验证范围](docs/maintenance/CURRENT.md)
+[GitHub Release](https://github.com/a2787/ub-utils/releases/tag/v0.65.3) · [核对方法与升级](docs/changelog/v0.65.3.md) · [验证范围](docs/maintenance/CURRENT.md)
 
 ## v0.65.2 - 复述、拒绝和讨论证据 - 2026-12-26（已公开发布）
 
