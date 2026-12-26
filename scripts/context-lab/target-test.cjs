@@ -182,3 +182,19 @@ test('词元、整句、字符三路独立，不给不变的第一位置加分',
   features[0].whole.push(1);
   assert.throws(()=>fast.links(sets,serial([{version:1,model:fast.expected},...features])));
 });
+
+test('18 个九格与 54 条配长题在推理前封存，位置也配平，不含旧题整句',()=>{
+  const {read}=require('./dm_cases.cjs');
+  assert.equal(hash(read('target_lock.cjs')), '91c2dc8a1fc50da5f91db0855733165eae3f5ba5783da57f3c269ea48f898ef6');
+  const sets=corpus.data(), jobs=deck(sets);
+  assert.equal(digest(jobs),require('./target_seal.cjs').recipe);
+  assert.equal(digest(jobs),'40922daf12bd290832ad5f6518ad131e553ccb1c6a69d28ae27b556e0d2bbb62');
+  assert.equal(jobs.length,1530);
+  assert.deepEqual(['old','judge','point'].map(t=>jobs.filter(j=>j.type===t).length),[216,900,414]);
+  assert.deepEqual([sets.grid.length,sets.single.length,fast.manifest(sets).length],[162,54,216]);
+  for (const gold of corpus.labels) {
+    const counts = items=>[-1,0,1,2].map(ref=>items.filter(r=>r.ref===ref&&r.gold===gold).length);
+    assert.deepEqual(counts(sets.grid),[0,18,18,18]);
+    assert.deepEqual(counts(sets.single),[1,11,4,2]);
+  }
+});

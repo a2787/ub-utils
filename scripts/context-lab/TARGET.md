@@ -34,3 +34,6 @@ OB-AI-029 · 2026-12-26。由语境实验维护者更新，限 12 KiB。这里�
 `structure regression`　开封前用 027 面具题去掉旁人并分句检查 2B 协议。完整输入把两句提到左边的弹幕都送审，拆分后面具保留、手艺人送审。右边两条的对象位置随重排而变，均暂缓。旧题只用于联调，不用于证明新方法优于其他方法。
 
 [方法锁](target_lock.cjs)本身的 LF SHA-256 为 `91c2dc8a1fc50da5f91db0855733165eae3f5ba5783da57f3c269ea48f898ef6`。采集前用 `node --test scripts/context-lab/target-test.cjs` 和 `python -B -X utf8 scripts/context-lab/target_links_test.py` 检验合成反例。
+
+- 方法提交 `3645b0c` 后，四份语料由互相隔离的编写者分别合成。两份[交叉组](target_grid.zh.jsonl)和两份[独立短句](target_single.zh.jsonl)合并后与旧题规范化核对无整文碰撞。题材和句式仍有相似，未取得真人共识。定位指向的是相关片段，片段本身也可能同时提到道具和真人。
+- [输入摘要](target_seal.cjs)。交叉题每类 54 条，在三种位置各 18 条。独立题每类 18 条，对应一、二、三号片段和无单一目标分别 11、4、2、1 条。每模型去重后 1530 次，旧版 216 次，统一判断 900 次，位置问题 414 次。隐藏全部标注、颠倒样本遍历顺序后请求仍逐字相同。问题摘要序列 LF 无关，串行 JSON 的 SHA-256 为 `40922daf12bd290832ad5f6518ad131e553ccb1c6a69d28ae27b556e0d2bbb62`。
