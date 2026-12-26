@@ -3,7 +3,7 @@
 // 只验证合成夹具、封存记录及本地计算。不下载模型，也不连接现有浏览器。
 const {spawnSync} = require('node:child_process');
 const files=['lab','metrics','demo','vector','contrast','portable','representation','blind','blind-ui','blind-score','dm','target',
-  'studio-host','studio-runner','studio','reading','reading-ui','prag'].map(name=>name+'-test.cjs');
+  'studio-host','studio-runner','studio','reading','reading-ui','prag','timeline'].map(name=>name+'-test.cjs');
 const run=spawnSync(process.execPath,['--test','--test-concurrency=1',...files],{
   cwd:__dirname,windowsHide:true,stdio:'inherit',
 });

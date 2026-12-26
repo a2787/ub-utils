@@ -38,7 +38,9 @@ AGENTS.md
 │   ├── TARGET.md                          ← 029 同句三境与对象定位（12 KiB）
 │   ├── STUDIO.md                          ← 030 证据定位与手动改选（8 KiB）
 │   ├── READING.md                         ← 031 阅读目的与例子纠偏（12 KiB）
-│   └── PRAGMATICS.md                      ← 032 反话、责任与正常分歧（12 KiB）
+│   ├── PRAGMATICS.md                      ← 032 反话、责任与正常分歧（12 KiB）
+│   ├── TIMELINE.md                        ← 036 弹幕滞后和缺失背景（12 KiB）
+│   └── KIT.md                             ← 033 离线工具包与核验（8 KiB）
 ├── sync/                                   ← userscript 账户同步协议与 mock
 │   └── sync-core.js                        ← envelope/CAS/逻辑时钟/墓碑核心
 ├── sync-server/                             ← 独立账户同步服务（只存客户端密文）

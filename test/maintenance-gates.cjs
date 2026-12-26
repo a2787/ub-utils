@@ -57,7 +57,7 @@ function simulate(file, args, { source, hash, ancestor = true, missing, oversize
 const lf = fs.readFileSync(path.join(root, 'omniblock.user.js'), 'utf8').replace(/\r\n/g, '\n');
 const hash = crypto.createHash('sha256').update(lf).digest('hex');
 const docs = (source, ancestor) => simulate('docs-check.cjs', [], { hash, source, ancestor });
-for (const file of ['README.md', 'PROTOCOL.md', 'REPRESENTATION.md', 'BLIND.md', 'DANMAKU.md', 'TARGET.md', 'STUDIO.md', 'READING.md', 'PRAGMATICS.md']) {
+for (const file of ['README.md', 'PROTOCOL.md', 'REPRESENTATION.md', 'BLIND.md', 'DANMAKU.md', 'TARGET.md', 'STUDIO.md', 'READING.md', 'PRAGMATICS.md', 'TIMELINE.md', 'KIT.md']) {
   const oversized = 'scripts/context-lab/' + file;
   const check = simulate('docs-check.cjs', [], {hash, source:lf, oversized});
   assert.equal(check.exit, 1);

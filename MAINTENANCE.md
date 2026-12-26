@@ -19,6 +19,7 @@ README、测试、平台探针和历史记录只按任务读取；不要默认�
 
 - 当前版本、发布事实和证据：见 [docs/maintenance/CURRENT.md](docs/maintenance/CURRENT.md)。
 - 公开版本与本地候选说明见 [版本索引](docs/changelog/INDEX.md)。
+- 语境研究按[实验入口](scripts/context-lab/README.md)选题，离线页面的生成和验收见[工具包](scripts/context-lab/KIT.md)。
 - [维护历史](docs/maintenance/HISTORY_INDEX.md)按需查阅，包括[弹幕与阅读实验的原始验收](docs/maintenance/plans/2026-12-26-reading-validation.md)和[11 月三版的安装和验证记录](docs/maintenance/plans/2026-12-26-november-validation.md)。
 - 历史变更索引：见 [docs/changelog/INDEX.md](docs/changelog/INDEX.md)。
 

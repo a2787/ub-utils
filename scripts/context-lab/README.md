@@ -4,9 +4,10 @@
 
 ## 先试一下
 
+- [离线包说明](KIT.md)汇集固定回放。若想独立盲读，先选一卷再看回放，答卷留在本机。
 - [单文件回放](https://github.com/a2787/ub-utils/releases/download/v0.65.0/OmniBlock-Context-v0.65.0.html)在本地用浏览器打开。前两套固定原句换背景，第三套也能换原话，共 560 格。模型每次只看一格。
-- [盲读页](BLIND.md)先独立答一卷，分开问“要复核吗”和“自己想看吗”。答卷不入库。
-- [弹幕实验](DANMAKU.md)切换场景、原话和邻句。[同句三境](TARGET.md)对照[本机试验台](STUDIO.md)，看模型选了哪条证据，自己也能换。
+- [盲读页](BLIND.md)分开问“要复核吗”和“自己想看吗”。答卷不入库。
+- [弹幕实验](DANMAKU.md)切换场景、原话和邻句。[时间线](TIMELINE.md)检验漏掉一幕会不会找错背景。[同句三境](TARGET.md)对照[本机试验台](STUDIO.md)，看模型选了哪条证据，自己也能换。
 - [反话还是为难人](PRAGMATICS.md)检验批评具体做法与嘲笑别人的区别，比对相同原话和相同场景。
 - [先看哪几条](READING.md)在同一组弹幕、评论或帖子里换阅读目的，举例纠偏。只改变次序。
 - 自拟试句用下方 BGE 单页或命令行 `try`，只用虚构文字，留意命令历史。
@@ -160,7 +161,7 @@ node scripts/context-lab/standalone.cjs score new-solo.jsonl
 3. 构建单页时从 [ONNX Runtime Web 1.31.1](https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.31.1.tgz) 的 package/dist 取
    `ort.wasm.min.js`、`ort-wasm-simd-threaded.mjs`、`ort-wasm-simd-threaded.wasm`，放入 `assets/ortweb/`。
    将 [FlagEmbedding 许可](https://raw.githubusercontent.com/FlagOpen/FlagEmbedding/master/LICENSE)、[微软许可](https://raw.githubusercontent.com/microsoft/onnxruntime/v1.31.1/LICENSE)、[第三方声明](https://raw.githubusercontent.com/microsoft/onnxruntime/v1.31.1/ThirdPartyNotices.txt)
-   原样存为 assets 下的 `bge_license.txt`、`ort_license.txt`、`ort_notices.txt`。[打包器](portable.cjs) 在创建新文件前逐一核对资源摘要、系数形状和大小。缺项或来源改变时中止。两份本机页都先核对输出张量的类型、词元数、512 维和数据长度，再复制首词元向量，拒绝异常数值与零向量。
+   原样存为 assets 下的 `bge_license.txt`、`ort_license.txt`、`ort_notices.txt`。[打包器](portable.cjs) 在创建新文件前逐一核对资源摘要、系数形状和大小。缺项或来源改变时中止。本机页先核对输出张量的类型、词元数、512 维和数据长度，再复制首词元向量，拒绝异常数值与零向量。
 
 ```sh
 python -B -X utf8 scripts/context-lab/prepare.py --heads heads.json --cross local-cross.json
