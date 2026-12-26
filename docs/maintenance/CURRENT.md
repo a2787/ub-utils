@@ -4,52 +4,38 @@
 
 ## 当前版本
 
-- 桌面 Tampermonkey 用户脚本已公开 [v0.65.1](https://github.com/a2787/ub-utils/releases/tag/v0.65.1)，构建 `0.65.1-scoped-undo`。下列版本与摘要对应功能提交，后续文档和独立实验不改变发布脚本。
+- 桌面 Tampermonkey 候选 v0.65.2，构建 `0.65.2-discussion-evidence`。公开基线仍为 [v0.65.1](https://github.com/a2787/ub-utils/releases/tag/v0.65.1)。
 - 最近验证的源码快照：`976e8011b85f7df5325b210a42a0d85b936e105c`（已提交版本 v0.65.1）
-- 当前候选源码 SHA-256：`c5267fd27e81f6f3b51afdcc0a75be25cf7cb260f9eac28ef99c17dbdfb14b1e`（UTF-8，CRLF 转 LF，保留末尾换行）
-- [本版行为与回退](../changelog/v0.65.1.md) · [计划](PLAN.md) · [决策](../decisions/0005-context-review.md) · [语境实验](../../scripts/context-lab/README.md)
+- 当前候选源码 SHA-256：`86c060ddf608ad865eafb009a7d0d25deb098b2075471fd89f9e9e9be9ab8def`（UTF-8，CRLF 转 LF，保留末尾换行）
+- [本版行为与回退](../changelog/v0.65.2.md) · [计划](PLAN.md) · [决策](../decisions/0005-context-review.md) · [语境实验](../../scripts/context-lab/README.md)
 
 ## 2026-12-26 复核引文归属
 
 - `structure regression`　OB-AI-034。隔离浏览器向 v0.65.1 送入合成回复与模型返回。只摘“……”作为拒绝，全角双引号或同类嵌套引文内的复述充当另行赞同，这三种情形各产生 1 条待审建议。全局、临时名单均未改变。
+- `structure regression`　`node test/ai-discussion.cjs` 新增两组在旧版失败，首轮候选 38 组通过。`node test/userscript-upgrade.cjs` 四条升级路径各保留 5 个 GM 值。0.64.0 无归属撤销仍被拒绝。
+- `structure regression`　OB-AI-034/035 在第一版候选复现 5 组失败，包括兼容分解符号冒充文字、跨界摘录、英文撇号、旧按钮及只有省略号的事实摘录。修复后 `ai-discussion` 41 组、`ai-fact-integration`、`ai-retrieval`、`ai-screening` 通过。标题只摘省略号由 1 条候选改为暂缓，旧按钮不再打开反馈框或关闭新面板。
+- `structure regression`　最终 42 组 `ai-discussion` 及四路 `userscript-upgrade` 通过。隔离重组与原稿字节相同。脚本 23490/23500 行。另跑 `node test/tampermonkey-offline.cjs` 的默认、`--clean`、`--discussion`、`--previous` 和 `--legacy`。隔离 Tampermonkey 5.5.1 首装和从 0.65.1、0.65.0、0.64.1、0.64.0 升级通过。最旧版自身首次启动有一次已知异常。另测 Edge 存储降级 15 项无页面错误。
+- `blocked`　Mimosa 深度扫描 `scan-2026-12-26T05-09-31.389Z-9bcfd0b812be` 三份产物与 seal `7af0457a7bb72df30ed34301861a6878a301e0c1786ec21ac2023150cfff8b22` 一致。26 个选中文件读取解析无失败。15 高、28 中、1 低。比 v0.65.1 多两条。逐项复核 `dm_joint.py` 的固定随机序列只用于重排训练样例，存档由本机命令独占新建；安装脚本同名 `run` 与此 Python 入口没有调用关系。威胁建模及发现覆盖不完整，仍为 `inconclusive`。
+- `structure regression`　OB-MAINT-009。首轮本地总检在模拟检查更新时提前读到“正在检查…”。注入 650 毫秒响应，在旧夹具复现两处失败，下一次还会误读前次结果。改为等本次回调并核对次数、提示和打开地址。`node test/run.cjs --no-artifacts` 22 项通过。内存中模拟无返回和额外开页，两项均按预期失败。
+- `structure regression`　第二轮总检 QB-M 在发送者仍准备时提前读取。内存中将准备起点延迟 205 毫秒，旧夹具读不到确认框，之后两人确认框出现。新夹具限定 3 秒内出现，同时核对准备中和点确认前两个 hash 均未入名单。同一反例通过。
+- `structure regression`　`node test/maintenance-check.cjs --local-only` 55 步通过，含 37 组本地回归。没有调整门槛。发布前归档 027 至 031 的原始验收记录。
+- `blocked`　逐站验证按要求暂缓。未验证真实内容、本人浏览器安装、模型服务与平板。
 
 ## 2026-12-26 反话、责任与批评
 
 - `structure regression`　OB-AI-032。[预设与出处](../../scripts/context-lab/PRAGMATICS.md)。12 条开发材料试跑时，4B 用例子和换序后仍把三句批评都选为取笑。固定从开发材料估计平均偏向。新题只在全部方法定稿后编写。不能以开发分数证明有效。
 - `structure regression`　`node --test scripts/context-lab/prag-test.cjs` 12 项。封存前复现位置偏好数学平分因浮点误差进入 H、完整场景可跨套复用。已增加数值平分、两种拼接顺序、选段遮盖和门槛反例。单段不报定位命中。
-- `structure regression`　方法 `bedc8f7` 封存后，另编 144 条换对象、72 条换事和 48 条独立题。去重后每模型 4544 次请求。题目经机器辅助审读与措辞修订，未用测试模型预筛。材料与请求清单见[独立封存](../../scripts/context-lab/prag_seal.cjs)。
+- `structure regression`　方法 `bedc8f7` 封存后，另编 144 条换对象、72 条换事和 48 条独立题。去重后每模型 4544 次请求。题目经机器辅助审读与措辞修订，未用测试模型预筛。材料与请求清单见[独立封存](../../scripts/context-lab/prag_seal.cjs)。`dc20d82` [CI](https://github.com/a2787/ub-utils/actions/runs/51897010924) 通过。
 - `structure regression`　029 至 031 的工具与文档已随 `413ec7e` 推至 master，[GitHub Actions](https://github.com/a2787/ub-utils/actions/runs/51891505117) 完成。脚本摘要与 v0.65.1 相同。
 
-## 2026-12-26 阅读目的与独立试写
+## 2026-12-26 弹幕、试写及排序验收
 
-- `structure regression`　OB-AI-031 在编题前提交[排序方案](../../scripts/context-lab/READING.md) `e426c57`，5 项人工合成反例验证了换标不改模型输入、举例的分母、位置、记录和重抽。尚无读者结论。
-- `structure regression`　OB-AI-030 的人工进程替身在旧实验启动器中复现权重核对期间取消仍调用启动一次。独立试验台改用单独的[交互启动器](../../scripts/context-lab/studio_runner.cjs)，13 项输入、取消和退出替身测试通过。旧研究运行方法保持冻结。
-- `structure regression`　OB-AI-030 另用人工替身复现进度无响应无法结束、重复编号重跑，回环占用测试在只核服务响应时会收到人工试句。改为带取消和限时的通知、递增序号，每次请求先核实连接所属进程。占位服务现在收到 0 字节，18 项宿主与进程测试通过。
-- `structure regression`　OB-AI-031 三组分别编题，216 条新发言和 36 句目的在 `b252d43` 封存，6 项数据与排序测试、3 项本机编辑解析与页面生成测试通过。见[阅读目的实验](../../scripts/context-lab/READING.md)。
-- `structure regression`　OB-AI-030 [同句试验台](../../scripts/context-lab/STUDIO.md)。按文中命令在 Windows 核对固定页（123567 字节，SHA-256 `1f2b11038b7ab71ba3c59389862cc1fe537dadf312daf622e0226ee0f155c564`）和本机试写。648 侧判断、1944 次手选、7 种宽度通过。2B 和 4B 的完成、取消、关闭及 2B 意外退出均确认本次 PID 和端口已释放。首题 4B 单句从录制的保留变成待定，页面已能逐项报告同款录制差异。复演不保证完全相同。
-- `structure regression`　OB-AI-031。首轮按[阅读目的实验](../../scripts/context-lab/READING.md)的命令核对固定页（64546 字节，SHA-256 `4d89c34fea1aeed33bea7422a8c36e9369e9c9dc0577b28a329e447c2046a484`）。初排前四符合目的的位置单字 106/144、语义 119/144，净增 13 个位置，弹幕仅净增 1 个。排除正反例后同分母下，语义排序举例前 1824/2304、举例后 1845/2304，话题配对区间含零。未达到扩大试用的联合条件。
-- `structure regression`　本机 BGE 试读在浏览器与 Python 间重算 3024 个整数，26 个相差 1，36 个初排和 576 种举例的完整顺序均一致。自拟输入、撤销、结果过期、清空和窄屏回归通过。固定页无网络依赖，含模型的自拟版仅在本机。三项实验不涉及安装脚本。
-- `structure regression`　OB-AI-031 封包前复现三个问题。举例后的目的提示仍比较全组，带上文 180 单元回填可能超长，错误张量经展平仍能给出排名。另补离页释放。修复后 20 项本机组件测试通过，提示全 576 种组合重验。**最终固定页** 64736 字节，SHA-256 `5bb35443a37e8128182fb6bd2a6174bf9368cd915f536e081a6e48f188b2abb0`。自拟页重新验证与上条顺序相同，180 单元带上文可原样往返。模型权重和计分未改。
-- `structure regression`　原试句工具共用本机张量读取，`node test/context-local-page.cjs <本机页> <摘要> --all` 复核 312/312 与封存输出一致。所有研究合成反例 `node scripts/context-lab/check.cjs` 134 项、`node test/ai-context.cjs`、维护与发布工具反例通过。
-- `blocked`　没有访问逐站页面、收集真实弹幕或获取真人阅读反馈，合成结果仅代表这批题。
-
-## 2026-12-26 同句三境
-
-- `structure regression`　OB-AI-029。[独立方法](../../scripts/context-lab/TARGET.md)已定稿，8 组 Node 反例和 4 组 Python 合成单测通过。2B 在旧题上可分步定位并按句复核，也观察到顺序改变导致的分歧。无产品改动。
-- `structure regression`　方法提交 `3645b0c` 后另编 18 组九格、54 条配长题，9 项 Node 检查通过。旧题、同文、类别、位置和去标注回放已核。每模型 1530 个待录制输入。
-- `structure regression`　OB-AI-029 在 `b7d119e` 题库上完成两种模型各 1530 次和三种辅助定位。运行 `node scripts/context-lab/target_score.cjs` 与 `node scripts/context-lab/target_links.cjs --json` 可复算。完整背景改为两次定位一致后只读一段，交叉题 2B 从 64 到 63、4B 从 62 到 69，各 162 条。4B 最终正确定位 157 条，其中 90 条仍判错。独立配长题分别从 30 到 23、18 到 15，各 54 条。两种方法均未达标。10 项对照测试通过，继续保留例句和错因。
-
-## 2026-12-26 弹幕指向和立场
-
-- `structure regression`　OB-AI-027。[独立离线实验](../../scripts/context-lab/DANMAKU.md)将已有的 444 条弹幕转为开发数据。折外选轮已固定。新增 216 条合成题，五路输入去重为 924 个，题库先于首次推理封存。没有改动发布脚本。
-- `structure regression`　开封前复核发现 027 的 18 条短句应审与 18 条待定可由句长分开，不能据此推出学会语境。冻结程序比预设文字多一项对照否决。独立检查 `dm_audit.cjs` 分开报相对指标、对象对照和原合并结果。已验证错配背景持平的反例。OB-AI-029 另设同句与同长对照。
-- `structure regression`　OB-AI-027 终测。四种方法共 3696 次本机推理。对象题 24 组各有 4 格，四种方法均无整组全对。忽略无关干扰时，直接问答减少 11 条误送，也少找回 17 条。三种新方法均未满足相对目标，原问答也不适合自动处理。
-- `structure regression`　OB-AI-028。仓库根目录 `node scripts/context-lab/dm_replay.cjs danmaku.html` 生成单页，140592 字节，SHA-256 `e8654ec3bbf04cf0376bc5c4c2aa5810f76d760ba05ddc3cf225e48e51ad105c`。用 `node test/context-danmaku.cjs` 和传入成品路径两种方式核对 216 条、3456 组对照、275 个筛选定位和 144 个同组搭配。覆盖 320、390、768、940、1280 像素，未观察到外连、下载、存储写入或页面异常。选择留本页，独立于脚本，回退仍可用 0.65.0 两份附件。
-- `structure regression`　`node test/ai-context.cjs` 已纳入第三份回放。`node scripts/context-lab/check.cjs` 89 项，Python 三组单测 7、7、6 通过。只用合成数据。无真人答卷，OB-AI-027 余项及逐站观察仍为 `blocked`。
+- `structure regression`　[027 至 031 原始验收记录](plans/2026-12-26-reading-validation.md)保留合成弹幕、试写、排序与封包核验。029 的 4B 有 157 条找对人，其中仍判错 90 条。031 语义排序在 144 个位置中比单字多命中 13 个，其中 12 个来自帖子，弹幕仅多 1 个。举例后重排的区间含零。
+- `blocked`　无真实个人偏好或真实站点效果证据。
 
 ## 2026-12-26 v0.65.1 原页撤销和临时反馈
 
-- `structure regression`　OB-UI-006 交付时 master 和 v0.65.1 标签均指向 `976e801`。Release 与说明回读一致。标签和分支两个 raw 读回均为 1,244,183 字节，LF SHA-256 与上方快照一致。[Ubuntu CI](https://github.com/a2787/ub-utils/actions/runs/51863025607) 成功。实验页继续用 v0.65.0 的两份附件。
+- `structure regression`　OB-UI-006 交付时 master 和 v0.65.1 标签均指向 `976e801`。Release 与说明回读一致。标签和分支两个 raw 读回均为 1,244,183 字节，LF SHA-256 为 `c5267fd27e81f6f3b51afdcc0a75be25cf7cb260f9eac28ef99c17dbdfb14b1e`。[Ubuntu CI](https://github.com/a2787/ub-utils/actions/runs/51863025607) 成功。实验页继续用 v0.65.0 的两份附件。
 
 - `structure regression`　`node test/maintenance-check.cjs --local-only` 共 55 步通过，含 37 组本地回归。`node test/ai-context.cjs` 下的 36 组讨论复核、两种 4B 旧双消息回放与两份 HTML 回放符合原有预期。LF、CRLF 文档门禁均通过。
 

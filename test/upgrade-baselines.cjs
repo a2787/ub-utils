@@ -4,8 +4,13 @@ const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
 
-const targetVersion = '0.65.1';
+const targetVersion = '0.65.2';
 const latest = {
+  version: '0.65.1',
+  commit: '976e8011b85f7df5325b210a42a0d85b936e105c',
+  sha256: 'c5267fd27e81f6f3b51afdcc0a75be25cf7cb260f9eac28ef99c17dbdfb14b1e',
+};
+const discussion = {
   version: '0.65.0',
   commit: '98424e2c326bd3eba6726e1b75087281907495bd',
   sha256: '4face652004046abf0155653da54e55f294130f55723c869a0949aba121efd5c',
@@ -21,6 +26,13 @@ const legacy = {
   sha256: '45751d9a0e30777af6a0db484eefab7792c01035a0b1d83e7f460aaf602063b8',
 };
 
+function selectBaseline(args) {
+  if (!args.length) return latest;
+  const modes = new Map([['--clean', null], ['--discussion', discussion], ['--previous', previous], ['--legacy', legacy]]);
+  assert(args.length === 1 && modes.has(args[0]), '仅支持无参数或单独指定 ' + [...modes.keys()].join('、') + ' 之一');
+  return modes.get(args[0]);
+}
+
 function readRelease(base) {
   const bytes = execFileSync('git', ['show', base.commit + ':omniblock.user.js'], {
     cwd: __dirname, maxBuffer: 4 * 1024 * 1024,
@@ -32,4 +44,4 @@ function readRelease(base) {
   return script;
 }
 
-module.exports = { targetVersion, latest, previous, legacy, readRelease };
+module.exports = { targetVersion, latest, discussion, previous, legacy, selectBaseline, readRelease };

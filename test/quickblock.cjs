@@ -1239,12 +1239,20 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       const managerContents = Array.from(panel.querySelectorAll('.ob-dm-content')).map((item) => item.textContent.trim());
       const contentClean = managerContents.length > 0
         && managerContents.every((text) => !/(屏蔽用户|举报|点赞|回复)/.test(text));
-      button.click(); await new Promise((resolve) => setTimeout(resolve, 80));
+      // 和批量路径一样，需要等发送者准备完成。在途或仅展示确认框均不得写名单。
+      const keys = ['bili:dmhash:11223344', 'bili:dmhash:55667788'];
+      const untouched = () => keys.every((key) => !window.OB.Index.isBlocked(key));
+      if (document.getElementById('ob-confirm') || !untouched()) return { stale: true };
+      button.click();
+      const preparing = button.disabled && button.dataset.obDmUidPreparing === '1' && untouched();
+      const deadline = Date.now() + 3000;
+      while (!document.getElementById('ob-confirm') && Date.now() < deadline)
+        await new Promise((resolve) => setTimeout(resolve, 25));
       const confirm = document.getElementById('ob-confirm');
-      if (!confirm) return { exists: true, panel: true, row: true, button: true, confirm: false };
+      if (!confirm || !preparing || !untouched())
+        return { exists: true, panel: true, row: true, button: true, ready: !!confirm, preparing, untouched: untouched() };
       const confirmsTwo = /2 位发送者/.test(confirm.textContent || '');
       confirm.querySelector('.ob-ok').click(); await new Promise((resolve) => setTimeout(resolve, 120));
-      const keys = ['bili:dmhash:11223344', 'bili:dmhash:55667788'];
       const blocked = keys.every((key) => window.OB.Index.isBlocked(key));
       window.OB.openOptions();
       const settingsItems = Array.from(document.querySelectorAll('#ob-list .ob-item')).filter((item) => /11223344|55667788/.test(item.textContent));

@@ -798,6 +798,186 @@ async function suite(browser, {SHIM,FIXTURE,USERSCRIPT}) {
     });
     assert.deepEqual(x,[[...Array(9).fill([0,1]),[1,0]],0,0]);
   });
+  await check('原文和解释不能用标点、不可见字符、拆分表情或同一句话凑数', async page=>{
+    const x=await page.evaluate(async ()=>{
+      const parent='请别再来……', body='大家围攻他！！应👩🏽‍💻😞😐';
+      const refused={behavior:'harassment',frame:'refusal'};
+      const results=[];
+      const cases=[
+        ['原话', {cue:'！！'}], ['半截', {cue:'他！'}], ['拆表情',{cue:'👩🏽‍💻'}],
+        ['上文',{contextQuote:'……'}], ['上文半截',{contextQuote:'来……'}],
+        ['拒绝',{...refused,refusal:'……',contextQuote:'今天下雨了……'},'今天下雨了……'],
+        ['引文拒绝',{...refused,refusal:'别再来',contextQuote:'别再来'},'剧中的“别再来”是什么意思？'],
+        ['空解释',{alternative:'？？？？'}], ['空理由',{reason:'。。。。'}],
+        ['兼容符号',{alternative:'ℹ️ℹ️ℹ️ℹ️'}],['符号拒绝',{...refused,contextQuote:'ℹ️ℹ️',refusal:'ℹ️ℹ️'},'ℹ️ℹ️'],
+        ['标记半截',{cue:'应👩'}], ['拆开字素',{cue:'💻😞'}], ['拆开字素尾',{cue:'应👩🏽'}],
+        ['解释只剩表情',{alternative:'😐😐😐😐'}], ['理由只剩序号',{reason:'１２３４'}],
+        ['空白',{reason:'\u3164\u3164\u3164\u3164'}], ['不可见',{alternative:'\u200b\u200d\ufe0f\ufe0e'}],
+        ['等价',{reason:'可 能 是在转述。'}], ['等价变体',{reason:'可能是\u200b在转述'}],
+        ['额外规则',{},parent,body,true], ['重复规则',{},parent,body,false],
+      ];
+      async function examine([name,extra,p=parent,t=body,other],expected) {
+        second.shadowRoot.querySelector('span').textContent=p;
+        third.shadowRoot.querySelector('bili-rich-text').textContent=t;
+        decide=input=>{
+          const item=resultFor(input,input.items.find(i=>i.text===t),{
+            frame:'other',stance:'own',behavior:'mobbing',target:'person',basis:'reply',cue:'围攻他',
+            contextQuote:'别再来',evidenceRefs:['item','parent'],alternative:'可能是在转述',reason:'明确要求他人参与围攻',...extra,
+          });
+          if(other!==undefined){
+            const id=other?input.ruleCatalog.find(r=>r.id!==item.matchedRuleIds[0])?.id:item.matchedRuleIds[0];
+            if(!id) throw Error('缺第二条合成规则');
+            item.matchedRuleIds.push(id);
+          }
+          return [item];
+        };
+        const r=await run(true);
+        const selected=document.querySelector('#ob-ai-review [data-ai-id]')?.checked;
+        if(!r.ok || r.candidates.length!==expected || OB.ai.status().deferred!==1-expected ||
+          selected!==(expected?false:undefined)) results.push(name);
+        closePanel();
+      }
+      for(const row of cases) await examine(row,0);
+      for(const good of [['完整依据',{}],['含标点',{cue:'围攻他！！',contextQuote:'别再来……'}],
+        ['两个表情',{cue:'😞😐'}],['表情连写',{cue:'应👩🏽‍💻'}],['明确拒绝',{...refused,refusal:'别再来'}],
+        ['保留原字',{alternative:'他或许在引用',reason:'他或许在加入'}]]) await examine(good,1);
+      return [results,people(),scopeCount()];
+    });
+    assert.deepEqual(x,[[],0,0]);
+  });
+  await check('嵌套、全角和半角引号里的复述不代表加入，独立于引文的原话仍可核对',async page=>{
+    const rows=await page.evaluate(async ()=>{
+      const bad=[];
+      second.shadowRoot.querySelector('span').textContent='请再念一遍台词。';
+      const change={stance:'endorse',frame:'script',adoption:'我也去'};
+      for(const [text,fields,expected] of [
+        ['“围攻他”ℹ️ℹ️',{...change,adoption:'ℹ️ℹ️'},0],
+        ['“围攻他”™️™️',{...change,adoption:'™️™️'},0],
+        ['“围攻他”我也去',{...change,cue:'他”我',adoption:'也去'},0],
+        ['“围攻他”我也去',{...change,cue:'围攻他”我',adoption:'也去'},0],
+        ['原文是"围攻他，\\"我也去\\""。',change,0],
+        ['原文是"围攻他，"我也去"。"',change,0],
+        ['原文是"围攻他，"就说我也去吧"。"。',change,0],
+        ['原文是＂围攻他，＂就说我也去吧＂。＂。',change,0],
+        ['围攻他！It’s true.',{},1],
+        ["I don't know. 围攻他！",{},1],
+        ['台词是〝围攻他〟。我也去',change,1],
+        ['台词是〝围攻他〞。我也去',change,1],
+        ['“围攻他”我也去',{...change,cue:'“围攻他”'},1],
+        ['这两句"围攻他"和"别放过"都是台词。我也去。',change,1],
+        ['原话是＂围攻他，我也去＂',change,0],
+        ['原话是“他说“围攻他”，我也去”',change,0],
+        ['他写道〈围攻他，我也去〉',change,0],
+        ['原话是｢围攻他，我也去｣',change,0],
+        ['原话是«围攻他，我也去»',change,0],
+        ['念完＂围攻他，我也去"',change,0],
+        ['原话是“他说“围攻他”，我也去',change,0],
+        ['“围攻他”去！！',{...change,adoption:'去！！'},0],
+        ['“围攻他”😐😐',{...change,adoption:'😐😐'},0],
+        ['“围攻他”这句被我记下了。',{},0],
+        ['他讲“开头说“试演”才轮到围攻他”。',{},0],
+        ['“他讲“围攻他”。”我也去。',change,1],
+        ['＂围攻他＂。我也去！',change,1],
+        ['「前文是『围攻他』。」我也去！',change,1],
+        ['我也去！原话是“围攻他”。',change,1],
+        ['“台词结束”。大家围攻他！',{},1],
+      ]) {
+        third.shadowRoot.querySelector('bili-rich-text').textContent=text;
+        decide=input=>[resultFor(input,input.items.find(i=>i.text===text),{
+          stance:'own',frame:'other',behavior:'mobbing',target:'person',basis:'reply',cue:'围攻他',contextQuote:'台词',
+          evidenceRefs:['item','parent'],alternative:'也许是在复述',reason:'明确说要参与',...fields,
+        })];
+        const r=await run(true);
+        if(!r.ok || r.candidates.length!==expected || OB.ai.status().deferred!==1-expected ||
+          document.querySelector('#ob-ai-review [data-ai-id]')?.checked!==(expected?false:undefined)) bad.push(text);
+        closePanel();
+      }
+      return [bad,people(),scopeCount()];
+    });
+    assert.deepEqual(rows,[[],0,0]);
+  });
+  await check('核查普通事实需要有内容的原文，保留数字，不能拆字素', async page=>{
+    const rows=await page.evaluate(async ()=>{
+      document.querySelector('.video-title').textContent='开馆年份…………记录为2025年。多次试验👩🏽‍💻';
+      third.shadowRoot.querySelector('bili-rich-text').textContent='展馆去年刚开';
+      const x=[];
+      for(const evidence of ['…………','年…………','记录为2025年','2025','多次试验👩','多次试验👩🏽‍💻']){
+        decide=input=>[resultFor(input,input.items.find(i=>i.text==='展馆去年刚开'),{
+          claimType:'factual_claim',verificationStatus:'contradicted',verificationMethod:'provided_context',
+          evidenceRefs:['title'],evidence,reason:'开馆年份与标题记载不同。',
+        })];
+        const r=await run();
+        x.push([r.candidates.length,OB.ai.status().deferred]);closePanel();
+      }
+      return [x,people(),scopeCount()];
+    });
+    assert.deepEqual(rows,[[[0,1],[0,1],[1,0],[1,0],[0,1],[1,0]],0,0]);
+  });
+  await check('上一轮拒绝、撤销、关闭和确认不会操作新面板',async page=>{
+    const x=await page.evaluate(async ()=>{
+      const show=async()=>{await run();return document.querySelector('#ob-ai-review');};
+      const bad=panel=>panel.querySelector('.ob-ai-reject');
+      const count=()=>OB.ai.prompt.getFeedback(60).filter(e=>e.label==='negative').length;
+      const old=await show();
+      closePanel();
+      const next=await show();
+      bad(old).click();
+      const a=[!!document.querySelector('#ob-ai-feedback'),count(),bad(next).getAttribute('aria-pressed')];
+      if(a[0]) return {a};
+      bad(next).click();
+      document.querySelector('.ob-ai-feedback-close').click();
+      closePanel();
+      const latest=await show();
+      bad(next).click();
+      const b=[count(),bad(latest).getAttribute('aria-pressed'),latest.querySelector('[data-ai-id]').disabled];
+      bad(latest).click();
+      for (const name of ['cancel','close','confirm']) old.querySelector('.ob-ai-'+name).click();
+      const c=[latest.isConnected,count(),bad(latest).getAttribute('aria-pressed'),latest.querySelector('[data-ai-id]').checked];
+      latest.querySelector('.ob-ai-close').click();
+      return {a,b,c,hidden:!latest.isConnected,changes:people()+scopeCount()};
+    });
+    assert.deepEqual(x,{a:[false,0,'false'],b:[1,'true',true],c:[true,0,'false',true],hidden:true,changes:0});
+  });
+  await check('跳过填写后，失效的保存不能把草稿记入反馈',async page=>{
+    const x=await page.evaluate(async ()=>{
+      await run();
+      document.querySelector('.ob-ai-reject').click();
+      const dialog=document.querySelector('#ob-ai-feedback');
+      const notes=()=>OB.ai.prompt.getFeedback(100).filter(e=>e.label==='negative').map(e=>e.note);
+      dialog.querySelector('.ob-ai-feedback-note').value='旧的草稿';
+      dialog.querySelector('.ob-ai-feedback-skip').click();
+      const before=notes();
+      dialog.querySelector('.ob-ai-feedback-save').click();
+      const after=notes();
+      closePanel();
+      return [before,after,people(),scopeCount()];
+    });
+    assert.deepEqual(x,[[''],[''],0,0]);
+  });
+  await check('字素能力异常时简单中文仍可核对，复杂摘录安全暂缓且无批次异常',async page=>{
+    const rows=await page.evaluate(async ()=>{
+      const saved=Intl.Segmenter,counts=[];
+      const body='这边围攻他👩🏽‍💻😐';
+      third.shadowRoot.querySelector('bili-rich-text').textContent=body;
+      try{
+        for(const api of [undefined,class {constructor(){throw Error('不可用');}},
+          class {segment(s){return Array.from(new saved('zh').segment(s));}},saved]){
+          Intl.Segmenter=api;
+          for(const [text,cue] of [['这边围攻他','围攻他'],[body,'👩🏽‍💻😐']]){
+            third.shadowRoot.querySelector('bili-rich-text').textContent=text;
+            decide=input=>[resultFor(input,input.items.find(i=>i.text===text),{
+              stance:'own',frame:'other',behavior:'mobbing',target:'person',basis:'reply',cue,contextQuote:'硬核是夸奖',
+              evidenceRefs:['item','parent'],alternative:'也许是在复述',reason:'明确说要参与',
+            })];
+            const r=await run(true);
+            counts.push([r.ok,r.candidates?.length]);closePanel();
+          }
+        }
+      }finally{Intl.Segmenter=saved;}
+      return [counts,people(),scopeCount()];
+    });
+    assert.deepEqual(rows,[[1,0,1,0,1,1,1,1].map(n=>[true,n]),0,0]);
+  });
   await check('无作品时拒绝仅限本页同一发言，可撤销，不能冒充通用示例', async page=>{
     const x=await page.evaluate(async ()=>{
       let target=first;

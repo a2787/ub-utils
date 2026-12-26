@@ -4,7 +4,7 @@
  * 运行：node test/run.cjs
  *
  * 退出码语义（门禁地基，务必保持）：
- *   0 = 20 项断言全通过，且无页面未捕获异常(pageerror)，且无真实 console.error；
+ *   0 = 22 项断言全通过，且无页面未捕获异常(pageerror)，且无真实 console.error；
  *   1 = 上述三类任一类命中（断言失败 / 页面异常 / 控制台错误），RESULT 行打印 FAILED
  *       并在上一行给出 FAIL CATEGORY，维护者无需翻代码即可定位红在哪一类；
  *   2 = 测试夹具自身崩溃（harness error），与被测代码无关。
@@ -149,13 +149,15 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   // 单一兜底路由：按请求 URL 分流——"更新地址"返回伪造远程脚本，其余返回测试页。
   // 用单一路由 + 精确 URL 判断，避免 Playwright 多路由 glob 匹配的优先级歧义。
   // （"网络错误"分支由 SHIM 的 __forceXhrError 直接触发 onerror 模拟，不走真实请求）
-  await page.route('**/*', (route) => {
+  await page.route('**/*', async (route) => {
     const url = route.request().url();
     if (url === UPDATE_URL) {
+      const version = updateVersion;
+      if (version === '9.9.9') await sleep(650);
       return route.fulfill({
         status: 200, contentType: 'text/plain; charset=utf-8',
         headers: { 'Access-Control-Allow-Origin': '*' },
-        body: '// ==UserScript==\n// @name x\n// @version ' + updateVersion + '\n// ==/UserScript==\n',
+        body: '// ==UserScript==\n// @name x\n// @version ' + version + '\n// ==/UserScript==\n',
       });
     }
     return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: FIXTURE });
@@ -656,35 +658,67 @@ window.__OB_EXTENSION_READY__ = () => new Promise((resolve) => setTimeout(resolv
   })()`);
   (f.found && f.blocked) ? report.pass.push('F 全局影子穿透：嵌套影子内的 Frank(666) 也被隐藏') : report.fail.push('F 嵌套影子穿透失败：' + JSON.stringify(f));
 
-  // G. 检查更新·有新版：应提示发现新版本并打开安装页
-  updateVersion = '9.9.9';
-  const g = await page.evaluate(`(async () => {
-    window.__openInTab = [];
-    document.getElementById('ob-update').click();
-    await new Promise(r=>setTimeout(r,400));
-    return { status: (document.getElementById('ob-update-status')||{}).textContent, opened: window.__openInTab || [] };
-  })()`);
-  (g.status && g.status.includes('发现新版本') && g.opened.some((u) => u.includes('omniblock.user.js')))
+  // G/H/I 逐次等本次 GM 回调结束，再读 UI。用固定延时截屏会把慢响应错算成下一次请求。
+  async function updateProbe(version, simulateError = false) {
+    updateVersion = version;
+    return page.evaluate(async ({ url, simulateError }) => {
+      const request = window.GM_xmlhttpRequest;
+      const done = [];
+      let calls = 0;
+      let finish, timer;
+      const settled = new Promise(resolve => {
+        finish = resolve;
+        timer = setTimeout(() => resolve('no-response'), 5000);
+      });
+      window.__openInTab = [];
+      window.__forceXhrError = simulateError;
+      window.GM_xmlhttpRequest = opts => {
+        if (opts.url !== url) return request(opts);
+        calls++;
+        const wrapped = { ...opts };
+        for (const kind of ['onload', 'onerror', 'ontimeout']) {
+          wrapped[kind] = (...args) => {
+            try {
+              return opts[kind]?.(...args);
+            } finally {
+              done.push(kind);
+              finish(kind);
+            }
+          };
+        }
+        return request(wrapped);
+      };
+      try {
+        const status = document.getElementById('ob-update-status');
+        status.textContent = '';
+        document.getElementById('ob-update').click();
+        const result = await settled;
+        return { result, calls, done, status: status.textContent, opened: window.__openInTab };
+      } finally {
+        clearTimeout(timer);
+        window.GM_xmlhttpRequest = request;
+        window.__forceXhrError = false;
+      }
+    }, { url: UPDATE_URL, simulateError });
+  }
+  const complete = (probe, kind) => probe.calls === 1 && probe.done.length === 1
+    && probe.done[0] === kind && probe.result === kind;
+
+  // G. 人工合成的 650 ms 慢响应，旧夹具在 400 ms 抢先读取“正在检查…”。
+  const g = await updateProbe('9.9.9');
+  (complete(g, 'onload') && g.status.includes('发现新版本 v9.9.9')
+    && g.opened.length === 1 && g.opened[0] === DOWNLOAD_URL)
     ? report.pass.push('G 检查更新·有新版：提示并打开安装页') : report.fail.push('G 有新版分支失败：' + JSON.stringify(g));
 
-  // H. 检查更新·无新版：应提示已是最新
-  updateVersion = '0.0.1';
-  const h = await page.evaluate(`(async () => {
-    document.getElementById('ob-update').click();
-    await new Promise(r=>setTimeout(r,400));
-    return (document.getElementById('ob-update-status')||{}).textContent;
-  })()`);
-  (h && h.includes('已是最新')) ? report.pass.push('H 检查更新·无新版：提示已是最新') : report.fail.push('H 无新版分支失败：' + JSON.stringify(h));
+  // H. 无新版时只能提示已是最新，不得打开页面。
+  const h = await updateProbe('0.0.1');
+  (complete(h, 'onload') && h.status.includes('已是最新 (v' + LOCAL_VERSION + ')') && h.opened.length === 0)
+    ? report.pass.push('H 检查更新·无新版：提示已是最新') : report.fail.push('H 无新版分支失败：' + JSON.stringify(h));
 
-  // I. 检查更新·网络错误：__forceXhrError 置真，SHIM 直接走 onerror（不发起真实请求，无控制台噪声）
-  updateVersion = '0.0.1';
-  const i = await page.evaluate(`(async () => {
-    window.__forceXhrError = true;
-    document.getElementById('ob-update').click();
-    await new Promise(r=>setTimeout(r,400));
-    return (document.getElementById('ob-update-status')||{}).textContent;
-  })()`);
-  (i && i.includes('检查失败')) ? report.pass.push('I 检查更新·网络错误：提示检查失败') : report.fail.push('I 网络错误分支失败：' + JSON.stringify(i));
+  // I. SHIM 直接走 onerror，不发起真实请求。
+  const i = await updateProbe('0.0.1', true);
+  (complete(i, 'onerror') && i.status.includes('检查失败') && i.opened.length === 0)
+    ? report.pass.push('I 检查更新·网络错误：提示检查失败') : report.fail.push('I 网络错误分支失败：' + JSON.stringify(i));
 
   // 菜单路径：设置面板关闭时，检查更新超时也必须通过 toast 可见。
   const menuTimeout = await page.evaluate(async () => {
@@ -785,7 +819,7 @@ window.__OB_EXTENSION_READY__ = () => new Promise((resolve) => setTimeout(resolv
   // 退出判定（三层门禁）：断言全通过 && 无页面未捕获异常 && 无真实 console.error。
   // console 采集含 error 与 warning（见 page.on('console')），这里只让 [error] 参与判定，
   // warning 仅作信息打印，避免测试环境自身告警造成假红（分级策略，不一刀切）。
-  // EXPECTED_CONSOLE_ERRORS 是"测试环境噪声"白名单：基线实测 20 项全绿时 console 集合
+  // EXPECTED_CONSOLE_ERRORS 是"测试环境噪声"白名单：基线实测 22 项通过时 console 集合
   // 为空，故当前无条目；将来若引入确属环境噪声的 error，必须写精确正则 + 注释来源，
   // 禁止泛化放行真实错误。
   const EXPECTED_CONSOLE_ERRORS = [

@@ -74,7 +74,7 @@ README 段落、源码和测试。执行 `git status --short`，把已有脏改�
 [DANMAKU](../scripts/context-lab/DANMAKU.md) 与 [TARGET](../scripts/context-lab/TARGET.md) 各 12 KiB，[STUDIO](../scripts/context-lab/STUDIO.md) 8 KiB，[READING](../scripts/context-lab/READING.md) 与 [PRAGMATICS](../scripts/context-lab/PRAGMATICS.md) 各 12 KiB。模型实测仍受合成数据的证据边界约束。
 候选 SHA-256 按 userscript 的 UTF-8 内容计算，仅将 CRLF 转成 LF。单独的 CR、尾空格和文件末尾换行都保留。
 这是跨平台源码比较规则。真实浏览器、下载或工作区的原始文件哈希须注明来源和行尾，历史原值不改。
-活动计划 24 KiB、架构正文 24 KiB、单个 ADR 12 KiB。收尾示例见[语境复核](maintenance/plans/2026-12-26-context-closure.md)和[试写与排序](maintenance/plans/2026-12-26-reading-closure.md)，保留未达标结论和原验收范围。按版本追溯见[11 月三版](maintenance/plans/2026-12-26-november-validation.md)。按日期收纳交付前证据见 [v0.64.1 验证归档](maintenance/plans/2026-12-26-v0641-validation.md)。
+活动计划 24 KiB、架构正文 24 KiB、单个 ADR 12 KiB。收尾示例见[语境复核](maintenance/plans/2026-12-26-context-closure.md)和[试写与排序](maintenance/plans/2026-12-26-reading-closure.md)，保留未达标结论和原验收范围。按实验追溯见[弹幕、试写与排序](maintenance/plans/2026-12-26-reading-validation.md)。按版本追溯见[11 月三版](maintenance/plans/2026-12-26-november-validation.md)。按日期收纳交付前证据见 [v0.64.1 验证归档](maintenance/plans/2026-12-26-v0641-validation.md)。
 
 达到预算的处理顺序：
 
@@ -153,11 +153,11 @@ git diff --check
   按 `scripts/local-regressions.cjs` 运行 CI 的 34 组，追加撤销、维护和发布三组回归、内容发现夹具及探针分类自检。
   `run` 与 `quickblock` 使用 `--no-artifacts`。不发现线上目标，不启动专用会话，不同步开发扩展。
   无参数模式会额外访问 B站、抖音和微博。未知或冲突模式直接退出。
-- 涉及跨版本数据兼容时，另跑 `node test/userscript-upgrade.cjs`。它读取本地 v0.65.0、v0.64.1、v0.64.0 公开提交，
+- 涉及跨版本数据兼容时，另跑 `node test/userscript-upgrade.cjs`。它读取本地 v0.65.1、v0.65.0、v0.64.1、v0.64.0 公开提交，
   用合成数据核对升级、五个 GM 键和重载后撤销，不访问用户配置。浅克隆若缺相应提交，应明确记录此项缺口。
 - 独立安装验收使用 `node test/tampermonkey-offline.cjs`。显式指定已解包的 Tampermonkey 程序目录和已安装的
   Playwright Chromium。用环境变量 `OMNIBLOCK_TM_EXTENSION` 指向 5.5.1 程序文件夹。先加 `--clean` 测首装，
-  无参数测 v0.65.0 升级，`--previous` 测 v0.64.1 升级，`--legacy` 测 v0.64.0 升级。
+  升级用无参数 v0.65.1、`--discussion` v0.65.0、`--previous` v0.64.1、`--legacy` v0.64.0。
   只在独立临时配置加载，网络隔离、人工合成页面，不能当作生产网站或日常安装证据。
 - 单文件组织试验用 `node test/userscript-assembly.cjs --isolated`，核对独立目录重组的字节、元数据和声明顺序。
 - 仓库中遗留的 `extension/`、`test/dev-extension.cjs` 和 `dedicated-browser-probe` 只是上一轮 MV3 方向的

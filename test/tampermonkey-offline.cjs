@@ -1,10 +1,11 @@
 'use strict';
-// OB-AI-019 / OB-AI-020 | structure regression。所有页面及名单均为人工合成，仓库根目录无参升级 v0.65.0，--previous 升级 v0.64.1，--legacy 升级 v0.64.0，--clean 单独验证候选首装。
+// OB-AI-034 | structure regression。所有页面及名单均为人工合成。无参从 v0.65.1 升级，--discussion 从 v0.65.0 升级，
+// --previous 从 v0.64.1 升级，--legacy 从 v0.64.0 升级，--clean 单独验证候选首装。
 // 只接受显式指定的可信 TM 解包程序。每轮新建临时配置，不接入已有浏览器，不清理现场。
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { createHash } = require('node:crypto');
-const { targetVersion, latest, previous, legacy, readRelease } = require('./upgrade-baselines.cjs');
+const { targetVersion, legacy, selectBaseline, readRelease } = require('./upgrade-baselines.cjs');
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const fixture = 'https://synthetic.offline.bilibili.com/omniblock-fixture';
 const version = '5.5.1';
@@ -55,11 +56,8 @@ function preparePackage() {
 }
 
 async function run() {
-  const [mode] = process.argv.slice(2);
-  assert(process.argv.length === 2 || (process.argv.length === 3 && ['--clean', '--previous', '--legacy'].includes(mode)),
-    '仅支持无参数或单独指定 --clean、--previous、--legacy 之一');
-  const clean = mode === '--clean';
-  const base = clean ? null : mode === '--legacy' ? legacy : mode === '--previous' ? previous : latest;
+  const base = selectBaseline(process.argv.slice(2));
+  const clean = base === null;
   const inherited = !clean && base !== legacy ? 1 : 0;
   const { chromium } = require('playwright-core');
   const src = fs.readFileSync('omniblock.user.js', 'utf8'), ver = src.match(/@version\s+([\d.]+)/)[1];
@@ -160,7 +158,9 @@ async function run() {
       await a.waitForTimeout(350); await close(a); await list(a, 1);
       assert.equal(await a.locator(undo).count(), inherited);
       assert.equal(await a.locator('#ob-restore-backup').isDisabled(), false);
-      await click(a, '#ob-restore-backup'); await click(a, '#ob-modal .ob-modal-ok');
+      await click(a, '#ob-restore-backup');
+      assert.match(await a.locator('#ob-modal').innerText(), /恢复上一份本地快照/);
+      await click(a, '#ob-modal .ob-modal-ok');
       assert.match(await list(b, 2), /Bob/);
       await a.close(); await b.close();
       // 仅在内存副本中让指定页首次写入失败；旁观页核对失败、重试和刷新后的持久化结果。

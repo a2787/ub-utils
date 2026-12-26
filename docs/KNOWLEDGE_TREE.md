@@ -58,6 +58,7 @@ AGENTS.md
 │   ├── docs/maintenance/plans/2026-11-18-current-history-archive.md ← CURRENT 早期日期条目逐字归档
 │   ├── docs/maintenance/plans/2026-12-25-current-history-archive.md ← 10 月 30 日存储和桥接原始证据
 │   ├── docs/maintenance/plans/2026-12-26-reading-closure.md ← 029 至 031 的范围、验收与限制
+│   ├── docs/maintenance/plans/2026-12-26-reading-validation.md ← 027 至 031 原始验收记录
 │   ├── docs/maintenance/plans/2026-12-26-november-validation.md ← 11 月桌面三版的原始记录
 │   ├── docs/maintenance/plans/2026-12-26-plan-closure.md ← v0.64.1 本地候选五项验收与限制
 │   ├── docs/maintenance/plans/2026-12-26-v0641-validation.md ← v0.64.1 交付前验证记录
@@ -69,6 +70,7 @@ AGENTS.md
 ├── CHANGELOG.md                           ← 当前版本短摘要与历史入口
 └── docs/changelog/
     ├── INDEX.md                           ← 版本条目路由
+    ├── v0.65.2.md                         ← 复述、拒绝和讨论证据
     ├── v0.65.1.md                         ← 原页撤销和临时反馈边界
     ├── v0.65.0.md                         ← 讨论质量与语境复核、独立实验
     ├── v0.64.1.md                         ← 存储保护、撤销与 AI 审核

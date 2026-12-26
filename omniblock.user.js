@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          本地内容过滤增强
 // @namespace     https://github.com/a2787/ub-utils
-// @version       0.65.1
+// @version       0.65.2
 // @description   一个浏览器本地内容过滤用户脚本，可按用户隐藏其内容，并可通过用户配置的 API 直接进行 AI 建议筛选和受控事实核查。
 // @match         *://*.bilibili.com/*
 // @match         *://*.weibo.com/*
@@ -62,7 +62,7 @@
   // 从而各自创建 observer、定时器和 UI。starting 与 active 共用同一把锁，
   // 只有第一份实例允许继续等待初始化。
   const RUNTIME_GUARD_KEY = '__OB_RUNTIME_GUARD__';
-  const RUNTIME_BUILD = '0.65.1-scoped-undo';
+  const RUNTIME_BUILD = '0.65.2-discussion-evidence';
   const RUNTIME_VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version)
     ? String(GM_info.script.version) : 'unknown';
   const activeRuntime = window[RUNTIME_GUARD_KEY];
@@ -6027,6 +6027,7 @@
         reasons.appendChild(button);
       }
       const close = (save) => {
+        if (!panel.isConnected || document.getElementById('ob-ai-feedback') !== panel) return;
         if (save) updateReason(result.event.id, selectedCode, panel.querySelector('.ob-ai-feedback-note').value);
         if (panel.parentNode) panel.remove();
         if (returnTo?.isConnected) returnTo.focus?.({ preventScroll:true });
@@ -20064,6 +20065,38 @@
         .filter((ref) => ['title', 'description', 'parent', 'time', 'item'].includes(ref)))).slice(0, 8);
     }
 
+    // 逐字核对，不能用标点、不可见符号或拆开的表情补长度。规范化只用于查重。
+    let graphemes;
+    function hasExcerpt(src, piece, min = 2, letters = 0, numeric = false) {
+      const at = src?.indexOf(piece) ?? -1;
+      if (at < 0 || !piece) return false;
+      try {
+        let parts;
+        if (/^[ -~\u3000\u3001\u3002\u3008-\u3011\u4e00-\u9fff\uff01-\uff5e…“”‘’]+$/.test(src)) parts = src;
+        else {
+          const Ctor = globalThis.Intl?.Segmenter;
+          if (!Ctor) return false;
+          if (graphemes?.constructor !== Ctor) graphemes = new Ctor('zh');
+          parts = graphemes.segment(src);
+        }
+        let start = 0, count = 0, words = 0;
+        for (const part of parts) {
+          const group = typeof part === 'string' ? part : part.segment;
+          const end = start + group.length;
+          if (start >= at + piece.length) break;
+          if (end > at) {
+            if (start < at || end > at + piece.length) return false;
+            if (!/^[\p{P}\p{Default_Ignorable_Code_Point}]/u.test(group)) {
+              if ((/^\p{L}/u.test(group) && !/^\p{Extended_Pictographic}/u.test(group)) || (numeric && /^\p{N}/u.test(group))) words++;
+              if (/^[\p{L}\p{N}\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(group)) count++;
+            }
+          }
+          start = end;
+        }
+        return start >= at + piece.length && count >= min && words >= letters;
+      } catch { return false; } // 分段不可用时不猜测复杂字素的边界。
+    }
+
     function hasPositiveEvidence(evidence) {
       const text = responseText(evidence, 240);
       if (!text || AI_UNVERIFIED_REASON_PATTERN.test(text)) return false;
@@ -20092,16 +20125,17 @@
       if (claim !== 'factual_claim' || status !== 'contradicted') return true;
       const quote = responseField(item, ['evidence','evidenceSummary','evidence_summary']);
       if (typeof quote !== 'string' || quote.length > 240 || Array.from(quote.trim()).length < 4 || !hasPositiveEvidence(quote)) return true;
+      const matches = s => hasExcerpt(s, quote, 2, 2, true);
       if (sources) {
         const result = sources.get(record.id);
         return method !== 'external_source' || result?.status !== 'contradicted'
-          || !result.sources.some(s => s.verdict === 'contradicted' && (s.title.includes(quote) || s.snippet.includes(quote)));
+          || !result.sources.some(s => s.verdict === 'contradicted' && (matches(s.title) || matches(s.snippet)));
       }
       const context = record.context;
       if (method !== 'provided_context' || context?.sufficiency !== 'sufficient') return true;
       const fields = {title:context.work.title, description:context.work.description,
         parent:context.parent?.relation === 'reply' ? context.parent.text : ''};
-      return !evidenceRefs(item).some(k => fields[k]?.includes(quote));
+      return !evidenceRefs(item).some(k => matches(fields[k]));
     }
 
     // 时间窗口只引用同批、同作品/分 P/分段的已发送消息。序号从 1 开始，
@@ -20128,25 +20162,40 @@
     }
 
     const discussionBehaviors = { ridicule: '针对个人的羞辱', harassment: '持续纠缠', mobbing: '煽动围攻', flooding: '组织刷屏' };
-    function inQuotedText(text, excerpt) {
-      // 按覆盖区间判断，包含引号或部分跨界的摘录也不能证明另有表态。
-      const at = text.indexOf(excerpt);
-      if (at < 0 || at !== text.lastIndexOf(excerpt)) return true;
-      for (const [start,end] of ['“”','「」','『』','‘’','""',"''",'《》']) {
-        let from = 0;
-        while ((from = text.indexOf(start, from)) >= 0) {
-          const to = text.indexOf(end, ++from);
-          if (at + excerpt.length > from - 1 && (to < 0 || at <= to)) return true;
-          if (to < 0) break;
-          from = to + 1;
+    // 只检验片段归属。复述可在引号内，拒绝与另行赞同必须在外。位置沿用原文。
+    function unclearVoice(text, s, allowQuote = false) {
+      const at = text.indexOf(s), end = at + s.length, stack = [];
+      if (at < 0 || at !== text.lastIndexOf(s)) return true;
+      const pairs = {'“':'”','「':'」','『':'』','‘':'’','"':'"',"'":"'",'《':'》','〈':'〉','«':'»','‹':'›','〝':'〞'};
+      const normalized = c => c === '〟' ? '〞' : c?.normalize('NFKC');
+      let voice, escapes = 0;
+      const before = new Set();
+      for (let i = 0; i < text.length; i++) {
+        const c = normalized(text[i]), top = stack[stack.length - 1], inside = i >= at && i < end;
+        const apostrophe = (c === "'" || c === '’') && /[a-z]/i.test(text[i-1] || '') && /[a-z]/i.test(text[i+1] || '');
+        const quoted = !apostrophe && (pairs[c] || '”」』’》〉»›〞'.includes(c));
+        if (quoted && !(escapes % 2 && top && pairs[c] === c)) {
+          if (inside && !allowQuote) return true;
+          if (pairs[c] === c && !allowQuote) {
+            if (i < at && c === top?.end) before.add(c);
+            if (i >= end && before.has(c)) return true; // 同形引号之间也可能是嵌套引文。
+          }
+          if (c === top?.end) stack.pop();
+          else if (pairs[c]) stack.push({end:pairs[c], at:i});
+          else return true;
+        } else if (inside) {
+          if ((!allowQuote && top) || (voice !== undefined && voice !== (top?.at ?? -1))) return true;
+          voice = top?.at ?? -1;
         }
+        escapes = c === '\\' ? escapes + 1 : 0;
       }
       return false;
     }
 
     function discussionEvidence(item, record, rule) {
       if (item.decision !== 'block' || item.claimType !== 'policy_violation' || item.ruleMatched !== true
-        || item.contextSufficiency !== 'sufficient' || !Array.isArray(item.matchedRuleIds) || !item.matchedRuleIds.includes(rule.id)
+        || item.contextSufficiency !== 'sufficient' || !Array.isArray(item.matchedRuleIds)
+        || item.matchedRuleIds.length !== 1 || item.matchedRuleIds[0] !== rule.id
         || typeof item.behavior !== 'string' || !Object.prototype.hasOwnProperty.call(discussionBehaviors, item.behavior)
         || !['own','endorse'].includes(item.stance) || item.target !== (item.behavior === 'flooding' ? 'discussion' : 'person')) return null;
       if (item.id !== record.id || (record.near && item.independent !== true)
@@ -20155,38 +20204,35 @@
       const clip = (s, max) => typeof s === 'string' && s.length <= max ? aiRuleText(s, max) : '';
       const cue = clip(item.cue, 80), quote = clip(item.contextQuote, 80);
       const alternative = clip(item.alternative, 120), reason = clip(item.reason, 180);
-      if (Array.from(cue).length < 2 || !record.text.includes(cue) || alternative.length < 4 || reason.length < 4
-        || alternative === reason || typeof item.contextQuote !== 'string'
-        || !Array.isArray(item.evidenceRefs) || !item.evidenceRefs.includes('item')) return null;
-      const c = record.context, b = item.basis;
-      const refs = item.evidenceRefs;
+      // 摘录保留表情和原标点。拒绝、另行表态和两种解释须有文字，不据此推断语义。
+      const plain = s => s.normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{C}\p{Default_Ignorable_Code_Point}]/gu, '');
+      if (!hasExcerpt(record.text, cue) || !hasExcerpt(alternative, alternative, 4, 2)
+        || !hasExcerpt(reason, reason, 4, 2) || plain(alternative) === plain(reason)
+        || typeof item.contextQuote !== 'string' || !Array.isArray(item.evidenceRefs) || !item.evidenceRefs.includes('item')) return null;
+      const c = record.context, b = item.basis, refs = item.evidenceRefs;
       if (refs.length !== (b === 'self' ? 1 : 2) || new Set(refs).size !== refs.length
         || (c?.parent?.relation === 'reply' && b !== 'reply')) return null;
       if (b === 'reply') {
-        if (!c || !c.parent || c.parent.relation !== 'reply' || !refs.includes('parent') || !c.parent.text.includes(quote)) return null;
+        if (c?.parent?.relation !== 'reply' || !refs.includes('parent') || !hasExcerpt(c.parent.text, quote)) return null;
       } else if (b === 'work') {
-        if (!c || !['title','description'].some(k => refs.includes(k) && c.work[k].includes(quote))) return null;
+        if (!c || !['title','description'].some(k => refs.includes(k) && hasExcerpt(c.work[k], quote))) return null;
       } else if (b !== 'self' || item.contextQuote !== '') return null;
-      if (b !== 'self' && Array.from(quote).length < 2) return null;
       const refusal = item.behavior === 'harassment' ? clip(item.refusal, 40) : '';
       if (b !== 'reply' && item.frame !== undefined && item.frame !== 'other') return null;
       const frame = b === 'reply' ? item.frame : null;
       if (b === 'reply' && !['quote','script','refusal','other'].includes(frame)) return null;
-      if (item.behavior === 'harassment' && (frame !== 'refusal' || Array.from(refusal).length < 2 || !quote.includes(refusal))) return null;
-      // 只验证证据归属，不从标点推断语义。完整复述或引号内的片段不能证明本人参与。
-      const plain = value => value.normalize('NFKC').replace(/[\s\p{P}\p{Cf}]/gu, '');
+      if (item.behavior === 'harassment' && (frame !== 'refusal' || !hasExcerpt(quote, refusal, 2, 2)
+        || unclearVoice(c.parent.text, refusal))) return null;
       const parent = plain(c?.parent?.text || '');
       if (b === 'reply' && parent.includes(plain(record.text))) return null;
       const reenactment = frame === 'quote' || frame === 'script';
       const adoption = reenactment ? clip(item.adoption, 80) : '';
-      if (!reenactment && (item.adoption !== undefined || inQuotedText(record.text, cue))) return null;
-      if (reenactment && (item.stance !== 'endorse' || Array.from(adoption).length < 2
-        || !plain(adoption) || parent.includes(plain(adoption)) || cue.includes(adoption) || adoption.includes(cue)
-        || inQuotedText(record.text, adoption)
-        || !(record.text.lastIndexOf(adoption) >= record.text.indexOf(cue) + cue.length
-          || (record.text.includes(adoption) && record.text.lastIndexOf(cue) >= record.text.indexOf(adoption) + adoption.length)))) return null;
-      if (refs.some(ref => ref !== 'item' && !(ref === 'parent' && b === 'reply')
-        && !(b === 'work' && ['title','description'].includes(ref) && c.work[ref].includes(quote)))) return null;
+      if (!reenactment && (item.adoption !== undefined || unclearVoice(record.text, cue))) return null;
+      if (reenactment && (item.stance !== 'endorse' || !hasExcerpt(record.text, adoption, 2, 2)
+        || parent.includes(plain(adoption)) || plain(cue).includes(plain(adoption)) || plain(adoption).includes(plain(cue))
+        || unclearVoice(record.text, adoption) || unclearVoice(record.text, cue, true)
+        || !(record.text.indexOf(adoption) >= record.text.indexOf(cue) + cue.length
+          || record.text.indexOf(cue) >= record.text.indexOf(adoption) + adoption.length))) return null;
       return {cue, quote, refusal, frame, adoption, alternative, basis:b, behavior:discussionBehaviors[item.behavior], stance:item.stance};
     }
 
@@ -20627,100 +20673,74 @@
         sub.textContent += ' 模型的理由与结论可能矛盾。先看原话和另一种解读，拿不准就不勾选。';
       }
       const list = overlay.querySelector('.ob-ai-review-list');
-      const inputs = new Map();
-      const scopeInputs = new Map();
-      const initialNegativeFeedback = new Map();
+      const inputs = new Map(), scopeInputs = new Map(), initialNegativeFeedback = new Map();
+      const status = overlay.querySelector('.ob-ai-review-status');
+      const here = () => review?.overlay === overlay && overlay.isConnected;
+      const block = (kind, text = '') => Object.assign(document.createElement('div'), {
+        className:'ob-ai-candidate-' + kind, textContent:text,
+      });
       let feedbackEvents = [];
       try { feedbackEvents = PromptSystem.getFeedback(500); } catch (error) { feedbackEvents = []; }
       for (const candidate of candidates) {
-        const row = document.createElement('div');
-        row.className = 'ob-ai-candidate';
+        const row = Object.assign(document.createElement('div'), {className:'ob-ai-candidate'});
         const input = document.createElement('input');
         const localEligible = candidateHasWorkScope(candidate);
         const globallyExecutable = !!(candidate.record.keys && candidate.record.keys.length);
         const executable = localEligible || globallyExecutable;
         const preselected = localEligible && !candidate.discussion;
-        input.type = 'checkbox'; input.checked = preselected; input.disabled = !executable;
+        input.type = 'checkbox';
         input.setAttribute('aria-label', '选择本条建议 ' + candidate.record.text.slice(0, 60));
         input.dataset.aiId = candidate.id;
         inputs.set(candidate.id, input);
-        const content = document.createElement('div'); content.className = 'ob-ai-candidate-content';
-        const title = document.createElement('div'); title.className = 'ob-ai-candidate-title';
-        title.textContent = aiRecordTypeLabel(candidate.record) + ' · ' + (candidate.record.label || '未命名条目');
+        const content = block('content'), title = block('title', aiRecordTypeLabel(candidate.record) + ' · ' + (candidate.record.label || '未命名条目'));
         const meta = document.createElement('span'); meta.className = 'ob-ai-candidate-meta'; meta.textContent = candidate.discussion ? '请核对语境' : confidenceLabel(candidate.confidence);
         title.appendChild(meta);
-        const text = document.createElement('div'); text.className = 'ob-ai-candidate-text'; text.textContent = candidate.record.text;
-        const reason = document.createElement('div'); reason.className = 'ob-ai-candidate-reason';
-        reason.textContent = (candidate.discussion ? '模型理由　' : '') + candidate.reason;
-        content.append(title, text, reason);
+        content.append(title, block('text', candidate.record.text), block('reason', (candidate.discussion ? '模型理由　' : '') + candidate.reason));
         addContextDetails(content, candidate);
         if (!candidate.discussion && candidate.verificationStatus && candidate.verificationStatus !== 'not_applicable') {
-          const verification = document.createElement('div');
-          verification.className = 'ob-ai-candidate-evidence';
-          verification.textContent = '核查状态：' + verificationLabel(candidate.verificationStatus)
-            + (candidate.evidence ? ' · ' + candidate.evidence : '');
-          content.appendChild(verification);
+          content.appendChild(block('evidence', '核查状态：' + verificationLabel(candidate.verificationStatus)
+            + (candidate.evidence ? ' · ' + candidate.evidence : '')));
         }
-        if (!candidate.record.keys.length) {
-          const hint = document.createElement('div'); hint.className = 'ob-ai-candidate-warning';
-          hint.textContent = localEligible ? '没有可靠身份：只允许当前作品内处理，不会写入全局名单' : '没有可靠身份，只能查看，暂不提供本地屏蔽操作';
-          content.appendChild(hint);
-        }
-        const actions = document.createElement('div'); actions.className = 'ob-ai-candidate-actions';
+        if (!globallyExecutable) content.appendChild(block('warning', localEligible
+          ? '没有可靠身份：只允许当前作品内处理，不会写入全局名单' : '没有可靠身份，只能查看，暂不提供本地屏蔽操作'));
+        const actions = block('actions');
         const scope = document.createElement('select');
         scope.className = 'ob-ai-candidate-scope';
         scope.setAttribute('aria-label', '屏蔽作用域');
-        const currentScope = document.createElement('option'); currentScope.value = 'current'; currentScope.textContent = candidate.record.instanceOnly ? '仅当前实例（重绘后失效）' : '当前作品';
-        const globalScope = document.createElement('option'); globalScope.value = 'global'; globalScope.textContent = '全局作者';
-        currentScope.disabled = !localEligible;
-        globalScope.disabled = !globallyExecutable;
-        if (!localEligible) {
-          const placeholder = document.createElement('option');
-          placeholder.value = '';
-          placeholder.textContent = globallyExecutable ? '选择范围' : '只能查看';
-          scope.appendChild(placeholder);
-        }
-        scope.append(currentScope, globalScope);
+        if (!localEligible) scope.add(new Option(globallyExecutable ? '选择范围' : '只能查看', ''));
+        scope.add(Object.assign(new Option(candidate.record.instanceOnly ? '仅当前实例（重绘后失效）' : '当前作品', 'current'), {disabled:!localEligible}));
+        scope.add(Object.assign(new Option('全局作者', 'global'), {disabled:!globallyExecutable}));
         scope.value = localEligible ? 'current' : '';
         scopeInputs.set(candidate.id, scope);
         actions.appendChild(scope);
         const reject = document.createElement('button');
-        reject.type = 'button'; reject.className = 'ob-ai-reject'; reject.textContent = '不屏蔽';
-        reject.setAttribute('aria-pressed', 'false');
-        reject.setAttribute('aria-label', '不屏蔽：记录误识别');
-        reject.title = '记录为误识别，不写入名单';
-        const existingNegative = findNegativeReviewFeedback(candidate, feedbackEvents);
-        if (existingNegative) {
-          initialNegativeFeedback.set(candidate.id, existingNegative.id);
-          input.checked = false; input.disabled = true;
-          row.dataset.feedback = 'negative';
-          reject.setAttribute('aria-pressed', 'true');
-          reject.setAttribute('aria-label', '已记录不屏蔽，点击撤销');
-          reject.textContent = '已记录不屏蔽（再点撤销）';
-          reject.title = '已记录误识别；点击撤销这条反馈';
-        }
+        reject.type = 'button'; reject.className = 'ob-ai-reject';
+        const setRejected = active => {
+          input.disabled = active || !executable;
+          input.checked = !active && preselected;
+          if (active) row.dataset.feedback = 'negative';
+          else delete row.dataset.feedback;
+          reject.setAttribute('aria-pressed', String(active));
+          reject.setAttribute('aria-label', active ? '已记录不屏蔽，点击撤销' : '不屏蔽：记录误识别');
+          reject.textContent = active ? '已记录不屏蔽（再点撤销）' : '不屏蔽';
+          reject.title = active ? '已记录误识别，点击撤销这条反馈' : '记录为误识别，不写入名单';
+        };
+        const existing = findNegativeReviewFeedback(candidate, feedbackEvents);
+        if (existing) initialNegativeFeedback.set(candidate.id, existing.id);
+        setRejected(!!existing);
         reject.onclick = (event) => {
           event.preventDefault(); event.stopPropagation();
-          const current = review;
-          if (!current) return;
-          const negativeFeedbackId = current.negativeFeedbackIds.get(candidate.id);
-          if (negativeFeedbackId) {
-            const removed = PromptSystem.deleteFeedback(negativeFeedbackId);
-            if (!removed || !removed.ok) {
-              const status = overlay.querySelector('.ob-ai-review-status');
-              if (status) status.textContent = '撤销不屏蔽失败，请稍后重试。';
+          if (!here()) return;
+          const current = review, id = current.negativeFeedbackIds.get(candidate.id);
+          if (id) {
+            if (!PromptSystem.deleteFeedback(id)?.ok) {
+              status.textContent = '撤销不屏蔽失败，请稍后重试。';
               return;
             }
             current.negativeFeedbackIds.delete(candidate.id);
             current.rejected.delete(candidate.id);
             current.feedbackDone.delete(candidate.id);
-            input.disabled = !executable;
-            input.checked = preselected;
-            delete row.dataset.feedback;
-            reject.setAttribute('aria-pressed', 'false');
-            reject.setAttribute('aria-label', '不屏蔽：记录误识别');
-            reject.textContent = '不屏蔽';
-            reject.title = '记录为误识别，不写入名单';
+            setRejected(false);
             if (typeof current.onRejectUndo === 'function') {
               try { current.onRejectUndo(candidate); } catch (error) { EventLog.recordError('ai.review.reject-undo', error); }
             }
@@ -20730,38 +20750,24 @@
                 kind: candidate.record && candidate.record.kind || 'comment',
               }, { immediate: true });
             } catch (error) {}
-            const status = overlay.querySelector('.ob-ai-review-status');
-            if (status) status.textContent = '已撤销 1 条误识别反馈；该候选已恢复可选。';
+            status.textContent = '已撤销 1 条误识别反馈；该候选已恢复可选。';
             return;
           }
           current.rejected.add(candidate.id);
-          input.checked = false; input.disabled = true;
-          row.dataset.feedback = 'negative';
-          const result = PromptSystem.askReason({
-            record: candidateFeedbackRecord(candidate),
-            label: 'negative',
-            source: 'ai_rejected',
-          });
-          if (!result || !result.ok || !result.event) {
+          setRejected(true);
+          const result = PromptSystem.askReason({record:candidateFeedbackRecord(candidate), label:'negative', source:'ai_rejected'});
+          if (!result?.ok || !result.event) {
             current.rejected.delete(candidate.id);
-            input.disabled = !executable;
-            input.checked = preselected;
-            delete row.dataset.feedback;
-            const status = overlay.querySelector('.ob-ai-review-status');
-            if (status) status.textContent = '记录不屏蔽失败，请稍后重试。';
+            setRejected(false);
+            status.textContent = '记录不屏蔽失败，请稍后重试。';
             return;
           }
           current.negativeFeedbackIds.set(candidate.id, result.event.id);
           current.feedbackDone.add(candidate.id);
-          reject.setAttribute('aria-pressed', 'true');
-          reject.setAttribute('aria-label', '已记录不屏蔽，点击撤销');
-          reject.textContent = '已记录不屏蔽（再点撤销）';
-          reject.title = '已记录误识别；点击撤销这条反馈';
           if (typeof current.onReject === 'function') {
             try { current.onReject(candidate); } catch (error) { EventLog.recordError('ai.review.reject', error); }
           }
-          const status = overlay.querySelector('.ob-ai-review-status');
-          if (status) status.textContent = '已记录 1 条误识别反馈；灰色按钮仍可点击撤销。';
+          status.textContent = '已记录 1 条误识别反馈；灰色按钮仍可点击撤销。';
         };
         actions.appendChild(reject);
         content.appendChild(actions);
@@ -20778,14 +20784,14 @@
         onReject: options && options.onReject,
         onRejectUndo: options && options.onRejectUndo,
       };
-      const close = () => closeReview('cancel');
+      const close = () => { if (here()) closeReview('cancel'); };
       overlay.querySelector('.ob-ai-close').onclick = close;
       overlay.querySelector('.ob-ai-cancel').onclick = close;
       focusReviewDialog(overlay, '.ob-ai-close', close);
       overlay.addEventListener('click', (event) => { if (event.target === overlay) close(); });
       overlay.querySelector('.ob-ai-confirm').onclick = () => {
+        if (!here()) return;
         const current = review;
-        if (!current || current.overlay !== overlay) return;
         const selected = current.candidates.filter((candidate) => {
           const checkbox = current.inputs.get(candidate.id);
           const executable = candidateHasWorkScope(candidate) || !!(candidate.record.keys && candidate.record.keys.length);
