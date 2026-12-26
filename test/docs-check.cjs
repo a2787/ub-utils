@@ -38,6 +38,7 @@ const activeDocs = [
   ['scripts/context-lab/PROTOCOL.md', 8],
   ['scripts/context-lab/REPRESENTATION.md', 12],
   ['scripts/context-lab/BLIND.md', 8],
+  ['scripts/context-lab/DANMAKU.md', 12],
   ['docs/maintenance/HISTORY_INDEX.md', 12],
   ['docs/changelog/INDEX.md', 12],
   [`docs/changelog/v${version}.md`, 24],

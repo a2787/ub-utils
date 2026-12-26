@@ -33,7 +33,8 @@ AGENTS.md
 │   ├── README.md                          ← 方法、结果、命令、限制
 │   ├── PROTOCOL.md                        ← 018 至 024 的预设
 │   ├── REPRESENTATION.md                  ← 025 的预设、结果与复现
-│   └── BLIND.md                           ← 026 双问题分卷、回执和盲读限制
+│   ├── BLIND.md                           ← 026 双问题分卷、回执和盲读限制
+│   └── DANMAKU.md                         ← 027 弹幕指向、劝阻与误送对照（12 KiB）
 ├── sync/                                   ← userscript 账户同步协议与 mock
 │   └── sync-core.js                        ← envelope/CAS/逻辑时钟/墓碑核心
 ├── sync-server/                             ← 独立账户同步服务（只存客户端密文）
