@@ -9,6 +9,13 @@
 - 当前候选源码 SHA-256：`86c060ddf608ad865eafb009a7d0d25deb098b2075471fd89f9e9e9be9ab8def`（UTF-8，CRLF 转 LF，保留末尾换行）
 - [本版行为与回退](../changelog/v0.65.2.md) · [计划](PLAN.md) · [决策](../decisions/0005-context-review.md) · [语境实验](../../scripts/context-lab/README.md)
 
+## 2026-12-26 同一个人的两件事
+
+- `structure regression`　OB-AI-041。[事件对照](../../scripts/context-lab/EVENTS.md)复用 72 条开发弹幕，单字、BGE、联合排序、多数法分别选对 58、63、62、66，换掉证据仍然硬选 24、36、36、30 条（共 36）。双阈值投票分别为完整时选对 29，选错 0，缺据时仍选 2。仅用于排错。四选阅读另计。
+- `structure regression`　开发中先复现未拦截跨层或被替换的记录、未校验清单完整性。补正后 `node scripts/context-lab/check.cjs` 226 项中含事件 11 项，`python -B -X utf8 scripts/context-lab/event_rank_test.py` 四项通过。EVENTS.md 超限反例先失败，纳入文档门禁后通过。叙述与计划分别见 [CURRENT 归档](plans/2026-12-26-event-validation.md)与 [PLAN](PLAN.md)。
+- `blocked`　预先切好的两段文字不等于自动识别音视频。独立阅读、真实弹幕和语义有效性尚无结论。
+- `structure regression`　双人弹幕[方法](https://github.com/a2787/ub-utils/actions/runs/51953114588)与[封存](https://github.com/a2787/ub-utils/actions/runs/51953456327)的 CI 通过，未更改安装脚本。
+
 ## 2026-12-26 分开核算两位弹幕作者
 
 - `structure regression`　[eca8270](https://github.com/a2787/ub-utils/commit/eca8270f14b2b2b929b4e0d96c56fbff1eecdd5c) 的 `node scripts/context-lab/check.cjs` 215 项和 `node test/ai-context.cjs` 通过，独立 16 对按既定方法核读，先固定 [输入摘要](../../scripts/context-lab/product_seal.cjs)，尚未对新题运行推理。
@@ -38,23 +45,6 @@
 - `structure regression`　OB-MAINT-010 / OB-AI-042。整页模式能发送多条同页内容。原候选缺单条入口。合并重复处理后少 98 行，前后均通过 13 组提示词和 3 组加载对照。仅在独立副本加单条入口。先后复现切换服务或移除按钮后仍可发送、隐藏后迟到结果可能重开审核。修正后合成夹具 30/30，覆盖本机查找、选择、三种桥接格式、撤销、过期、请求失败和关窗。已取得 16 条合成发言的单条请求供本机对照。
 - `blocked`　这里未变更仓库安装脚本，尚无读者或生产页面证据。不能据此判断真实语义或站点可用性。
 
-## 2026-12-26 换序与缺段验收
-
-- `structure regression`　OB-AI-036/038。独立新题与已知旧题各 24 组。两款模型均完成 2016 次后统一读取，`node scripts/context-lab/scene_score.cjs` 与逐次还原文字的独立计数、词元和耗时一致。新题 4B 细节问法要求三次指向相同，选对 26/72，选错 1，抽去关键段仍硬选 12。两边通过 21，比原问法少 7。2B 新问法一致选对 0。两款均未达预设。见[复算和例子](../../scripts/context-lab/TIMELINE.md)。
-- `blocked`　无真实画面、真实用户或独立答卷。线上判断、名单与采集保持原样。
-
-## 2026-12-26 反话试写与选段试验
-
-- `structure regression`　OB-AI-037。用合成首题执行 `node test/context-prag-live.cjs --local 2b` 和 `4b`，只看原句和分别配两种事实的三个视角均与本机计算对应。完成、主动取消、关窗检查进程与端口。另跑共享入口 `context-studio`，界面与计算一致，和历史录制逐项相同的场景 2B 为 2/2、4B 为 0/2。2B 的 `studio-process` 覆盖校验、加载、计算中止与宿主退出，均已释放。
-- `structure regression`　OB-AI-041。032 的 72 道旧题分成两段，按自然句人工给出所指。单字交并比、BGE、Qwen3-Reranker-0.6B 分别选对 58、63、62 条，四格同时选准 6、10、10 组。144 对独立比较耗时 BGE 1.44 秒，重排 99.29 秒，不含加载。此时没有测选准后能否正确区分批评和取笑。只供开发，不算独立证据。
-
-## 2026-12-26 反话和复读的离线验收
-
-- `structure regression`　OB-AI-032。两套本机录制各 4544 请求结束后统一计分。独立位置还原、标签、校准、选段及计时复算一致。见[反话](../../scripts/context-lab/PRAGMATICS.md)。4B 交叉 144 条，按旧问法、校准三选与四选操作分别对 70、77、101。批评误送 0、26、3。换事四格均 0/18 组。独立回复应审找回 0/4。2B 同样未达预设。两者均不接入自动操作。
-- `structure regression`　OB-AI-039。[复读](../../scripts/context-lab/ECHO.md) 540 对。按双向推断只选最高一对，19/36 找对。再用第三句检查矛盾，仍把 5 对相反意见和 2 对不同对象误放在一起。无复读视图仍误并 18/108。保留全部原话。原注解使用编题时的“前三句”和“末句”，在按摘要排序的界面中会指错。合成反例复现，改为实际编号。
-- `structure regression`　隔离浏览器按生成文件验收。`context-prag.cjs` 528 条、6768 次对照、8 种宽度。`context-echo.cjs` 180 个视图、10368 次分组核对、13 种宽度。`node scripts/context-lab/check.cjs` 207 项通过，含两组封存回归。没有改动已锁定的方法和材料。
-- `blocked`　本轮仍无真人共识或真实站点结果。
-
 ## 2026-12-26 作者表态的隔离复现
 
 - `structure regression`　OB-AI-040。v0.65.2 会接受从“我不参加”里只摘“参加”、从“我没说请停止”只摘“请停止”、拿前一条号召给本人“哈哈”作依据等 6 个合成返回，分别产生 1 个未选建议，名单未写入。第一份候选还会漏过“我也去！？”和“请停止？我什么时候这么说过？”等例子。补强摘录完整性后，隔离候选通过 44 组讨论夹具。尚未替换安装源码，不能据此认为模型已读懂语义。
@@ -76,25 +66,9 @@
 - `structure regression`　`node test/maintenance-check.cjs --local-only` 55 步通过，含 37 组本地回归。没有调整门槛。发布前归档 027 至 031 的原始验收记录。
 - `blocked`　逐站验证按要求暂缓。未验证真实内容、本人浏览器安装、模型服务与平板。
 
-## 2026-12-26 整理复读与保留异议
+## 2026-12-26 反话、复读与时间线验收
 
-- `structure regression`　OB-AI-039。先锁定[同义、异议和新增信息](../../scripts/context-lab/ECHO.md)的判据。独立穷举至五节点的 1100 张图及三句间 729 种有向关系。少连一对反而可能使另一对错成组，分别计入。录制器在内存反例中放行了零宽空格与方向控制，现与出题端同时拒绝。超长文档反例原未阻断，已登记大小门禁，维护、发布模拟与两种行尾通过。
-- `structure regression`　方法 `83d8e37`。分三类各编 12 组。初稿的补充句总以原话开头，已重新改写，另做一次独立机器混排审读并修订指代、限定和歧义。与旧题库清单 2608 项比对规范化整句后锁定 216 句、540 对。补充句平均 13.3 个 UTF-16 单元，原话 9.6 个，长度仍可能暴露类别。
-- `blocked`　没有真实分段或读者共识。只比较合成材料，不用重复度决定隐藏。
-
-## 2026-12-26 抽走关键的一幕
-
-- `structure regression`　OB-AI-036。旧题复算与独立计分反例通过。文档超限反例原先未被两个新入口拦住，补入预算表后维护与发布工具均通过，语境实验 152 项。方法 [2ea70d6](../../scripts/context-lab/TIMELINE.md) 固定后另编 24 组。混排审读为机器辅助编题，修订有歧义的表达后封存，未用被测模型筛题。
-- `structure regression`　输入 `e4d14ed`，360 对编码。强制按语义第一找对 52/72，缺段 72/72、泛指 24/24 仍选择。加预设双阈值只找到 8/72，选错 1，缺段也选错 1，泛指不选。未满足扩大条件。下一轮把旧题对照与新题分开。
-- `structure regression`　OB-AI-038。按动作找依据与 029 问法在 `3de2973` 定稿。另编 24 组，机器混排审读时发现两句也能解释为另一幕，调整后封存。合计 2016 个请求，两批单列。未用 Qwen 或 BGE 预筛。
-- `blocked`　没有自愿读者复核或真实弹幕。画面说明为自编文字，不能据此判断时间窗或真实用户的意图。
-
-## 2026-12-26 反话、责任与批评
-
-- `structure regression`　OB-AI-032。[预设与出处](../../scripts/context-lab/PRAGMATICS.md)。12 条开发材料试跑时，4B 用例子和换序后仍把三句批评都选为取笑。固定从开发材料估计平均偏向。新题只在全部方法定稿后编写。不能以开发分数证明有效。
-- `structure regression`　`node --test scripts/context-lab/prag-test.cjs` 12 项。封存前复现位置偏好数学平分因浮点误差进入 H、完整场景可跨套复用。已增加数值平分、两种拼接顺序、选段遮盖和门槛反例。单段不报定位命中。
-- `structure regression`　方法 `bedc8f7` 封存后，另编 144 条换对象、72 条换事和 48 条独立题。去重后每模型 4544 次请求。题目经机器辅助审读与措辞修订，未用测试模型预筛。材料与请求清单见[独立封存](../../scripts/context-lab/prag_seal.cjs)。`dc20d82` [CI](https://github.com/a2787/ub-utils/actions/runs/51897010924) 通过。
-- `structure regression`　029 至 031 的工具与文档已随 `413ec7e` 推至 master，[GitHub Actions](https://github.com/a2787/ub-utils/actions/runs/51891505117) 完成。脚本摘要与 v0.65.1 相同。
+六节详细记录已转入[只读归档](plans/2026-12-26-event-validation.md)，保留两模型的换事、误并、过度选择和缺证据结果。后续独立材料见[事件对照](../../scripts/context-lab/EVENTS.md)。
 
 ## 2026-12-26 弹幕、试写及排序验收
 

@@ -42,7 +42,8 @@ AGENTS.md
 │   ├── TIMELINE.md                        ← 036/038 弹幕滞后和缺失背景（12 KiB）
 │   ├── ECHO.md                            ← 039 复读、异议和新信息（12 KiB）
 │   ├── KIT.md                             ← 033 离线工具包与核验（8 KiB）
-│   └── CONTRACT.md                        ← 脚本双消息、弹幕和复核证据（12 KiB）
+│   ├── CONTRACT.md                        ← 脚本双消息、弹幕和复核证据（12 KiB）
+│   └── EVENTS.md                          ← 同一人不同事件（12 KiB）
 ├── sync/                                   ← userscript 账户同步协议与 mock
 │   └── sync-core.js                        ← envelope/CAS/逻辑时钟/墓碑核心
 ├── sync-server/                             ← 独立账户同步服务（只存客户端密文）
@@ -66,7 +67,8 @@ AGENTS.md
 │   │   ├── 2026-12-26-first-reviews.md     ← 0.65.0、0.65.1 验收
 │   │   ├── 2026-12-26-tone-closure.md      ← 反话和复读的取舍
 │   │   ├── 2026-12-26-timeline-closure.md  ← 时间线与本机试写
-│   │   └── 2026-12-26-kit-closure.md       ← 离线包交付
+│   │   ├── 2026-12-26-kit-closure.md       ← 离线包交付
+│   │   └── 2026-12-26-event-validation.md  ← 032、036 至 039 验收
 │   └── docs/maintenance/LEGACY-HISTORY.md ← 重组前只读完整历史
 ├── README.md                              ← 安装用户行为摘要与当前限制
 │   ├── docs/usage/PLATFORMS.md            ← 分平台实现细节、限制与验证状态

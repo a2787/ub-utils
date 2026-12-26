@@ -47,6 +47,7 @@ const activeDocs = [
   ['scripts/context-lab/ECHO.md', 12],
   ['scripts/context-lab/KIT.md', 8],
   ['scripts/context-lab/CONTRACT.md', 12],
+  ['scripts/context-lab/EVENTS.md', 12],
   ['docs/maintenance/HISTORY_INDEX.md', 12],
   ['docs/changelog/INDEX.md', 12],
   [`docs/changelog/v${version}.md`, 24],

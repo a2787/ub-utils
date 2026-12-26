@@ -4,7 +4,7 @@
 const {spawnSync} = require('node:child_process');
 const files=['lab','metrics','demo','vector','contrast','portable','representation','blind','blind-ui','blind-score','dm','target',
   'studio-host','studio-runner','studio','reading','reading-ui','prag','prag-ui','prag-live','timeline','scene','timeline-ui',
-  'embed-browser','echo','echo-ui','kit-zip','kit','product'].map(name=>name+'-test.cjs');
+  'embed-browser','echo','echo-ui','kit-zip','kit','product','event'].map(name=>name+'-test.cjs');
 files.push('echo_graph_test.cjs');
 const run=spawnSync(process.execPath,['--test','--test-concurrency=1',...files],{
   cwd:__dirname,windowsHide:true,stdio:'inherit',
