@@ -11,9 +11,11 @@
 
 ## 2026-12-26 同一个人的两件事
 
+- `structure regression`　开发 864 次问答后，整段直读、BGE 选段再读、事先指定正确段分别命中 36、57、65 / 72，整组 0、6、11 / 18。选错段会把 32/36 条批评当取笑。用 `node scripts/context-lab/event_score.cjs --dev` 复算。[方法 CI](https://github.com/a2787/ub-utils/actions/runs/51954707888) 通过后另编 24 组，分卷机器核对指向和证据抽换，先固定[材料与调用摘要](../../scripts/context-lab/event_seal.cjs)。
+
 - `structure regression`　OB-AI-041。[事件对照](../../scripts/context-lab/EVENTS.md)复用 72 条开发弹幕，单字、BGE、联合排序、多数法分别选对 58、63、62、66，换掉证据仍然硬选 24、36、36、30 条（共 36）。双阈值投票分别为完整时选对 29，选错 0，缺据时仍选 2。仅用于排错。四选阅读另计。
 - `structure regression`　开发中先复现未拦截跨层或被替换的记录、未校验清单完整性。补正后 `node scripts/context-lab/check.cjs` 226 项中含事件 11 项，`python -B -X utf8 scripts/context-lab/event_rank_test.py` 四项通过。EVENTS.md 超限反例先失败，纳入文档门禁后通过。叙述与计划分别见 [CURRENT 归档](plans/2026-12-26-event-validation.md)与 [PLAN](PLAN.md)。
-- `blocked`　预先切好的两段文字不等于自动识别音视频。独立阅读、真实弹幕和语义有效性尚无结论。
+- `blocked`　预先切好的两段文字不等于自动识别音视频。独立题尚未推理，真实弹幕和语义有效性尚无结论。
 - `structure regression`　双人弹幕[方法](https://github.com/a2787/ub-utils/actions/runs/51953114588)与[封存](https://github.com/a2787/ub-utils/actions/runs/51953456327)的 CI 通过，未更改安装脚本。
 
 ## 2026-12-26 分开核算两位弹幕作者
