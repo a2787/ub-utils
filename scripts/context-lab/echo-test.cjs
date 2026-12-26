@@ -29,6 +29,21 @@ test('封存记录、审阅用说明和离线录制依赖相互独立',()=>{
   assert(read('dm_nli.py').includes(header.nli));
   assert(read('encoder.py').includes(header.semantic));
 });
+test('独立编写的 36 组，540 个无标注输入，原组三种复述参考与六句比较分母固定',()=>{
+  const {data}=require('./echo_data.cjs');
+  const rows=data();
+  const {recipe}=require('./echo_seal.cjs');
+  const probes=manifest(rows);
+  assert.equal(rows.length,36);
+  assert.equal(probes.length,540);
+  assert.equal(recipe,'130fb487eb36c6d04dd099497fa28c725c2a9c107b8a25c891904935fe1d7dea');
+  for(const g of rows){
+    assert.equal(g.roles.filter(x=>shared(x)).length,3);
+    assert.deepEqual(g.roles.slice().sort(),['core','echo','echo','more','oppose','other']);
+  }
+  assert.equal(new Set(rows.flatMap(g=>g.lines)).size,216);
+  assert(probes.every(({id,left,right},i)=>!i||id>probes[i-1].id&&left!==right));
+});
 test('未向模型提供答案和说明。排序与题目角色无关，清单保持逐对独立',()=>{
   const sample=fake(1),a=validate(sample,[],1);
   const p=manifest(a);

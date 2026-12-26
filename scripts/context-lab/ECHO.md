@@ -28,3 +28,16 @@ OB-AI-039 · 2026-12-26。语境实验维护者随方法、录制和验收更新
 1. 主方法至少 18/36 组通过上述联合条件。相对语义和单向，两项配对差的下界均大于零。对比仅双向，联合通过组数增加，原组正确配对不减少。
 2. 主方法成组后，三个可互换句与异议、补充、换对象的误并各须为零，后三者相互误并至多 1 对。108 个无复读视图中至多 1 个出错。反向播放后分组关系不变。分别列出直接判断与成组后结果，还要检查第三句带来的损失。
 3. 只有全部满足才建议扩大离线验证。否则维持并排阅读，不设置自动折叠。即使全过也不外推线上错误率、真人共识、阅读舒适度或私人偏好。
+
+## 材料与复现
+
+`structure regression`　[方法锁定](echo_lock.cjs)于 `83d8e37`。三批各 12 组，分别为生活实拍、动态表演与竞技、出行自然与演示。初稿里全部 36 个补充句都复用了原话开头。改写后进行一轮不知道标记的机器混排审读，再处理容量刚好装满、视线与转头、触球先后、物体偏移与倾斜等歧义。未用被测模型试选。自编材料可能受措辞模板影响，补充句仍较长。未刻意配平句子顺序。各取 6 句而非密集的自然弹幕，场景是为了帮助读者理解分段。[输入清单](echo_seal.cjs)锁定后才可录制。
+
+复算只需要 Node。新录制另按 [BGE 本机依赖](README.md#可编辑的-bge-试句页)指定环境变量 `OB_BGE_DIR`，按 [027](DANMAKU.md)准备本地 NLI 目录。Python 使用 CPU，分别计算两句余弦、正向和反向原始分，只保留摘要、分值和用时。反序与移除视图一律重算，不另跑模型。
+
+```sh
+node --test scripts/context-lab/echo-test.cjs scripts/context-lab/echo_graph_test.cjs
+python -B -X utf8 scripts/context-lab/echo_record_test.py
+python -B -X utf8 scripts/context-lab/echo_record.py nli fresh-echo.jsonl
+node scripts/context-lab/echo_score.cjs score fresh-echo.jsonl
+```
